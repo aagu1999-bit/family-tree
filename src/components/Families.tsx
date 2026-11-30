@@ -4,7 +4,7 @@ import { familyNameFrom, useApp } from '../store';
 import PersonChip from './PersonChip';
 
 export default function Families() {
-  const { code, tree, familyName, familySlot, refresh, adminPin, joinedFamilyId, chooseFamily } = useApp();
+  const { code, tree, familyName, familySlot, refresh, adminPin, joinedFamilyId, chooseFamily, shownFamiliesOf } = useApp();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -12,7 +12,7 @@ export default function Families() {
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
 
   const members = (fid: string) => tree.memberships.filter(m => m.family_id === fid).map(m => m.person_id);
-  const untagged = tree.people.filter(p => !tree.memberships.some(m => m.person_id === p.id));
+  const untagged = tree.people.filter(p => !p.placeholder && shownFamiliesOf(p.id).families.length === 0);
   const sorted = [...tree.families].sort((a, b) => a.name.localeCompare(b.name));
   const proposed = familyNameFrom(name);
 
@@ -81,8 +81,8 @@ export default function Families() {
 
       {untagged.length > 0 && tree.families.length > 0 && (
         <section className="card">
-          <h3>No family ticked ({untagged.length})</h3>
-          <p className="muted small">Open someone's profile and tap Edit to add their family. Children without one show their parents' families automatically.</p>
+          <h3>No family yet ({untagged.length})</h3>
+          <p className="muted small">Open someone's profile and tap “+ Add their family”. Children show their parents' families automatically, so they aren't listed here.</p>
           <div className="fam-people loners">{untagged.map(p => <PersonChip key={p.id} id={p.id} />)}</div>
         </section>
       )}

@@ -4,6 +4,7 @@ import { AppCtx, go, ls, session } from './store';
 import FamilyPick from './components/FamilyPick';
 import Admin from './components/Admin';
 import { buildKinship } from './kinship';
+import { withPlaceholderNames } from './names';
 import type { Tree } from './types';
 import JoinScreen from './components/JoinScreen';
 import Home from './components/Home';
@@ -73,24 +74,26 @@ export default function App() {
     setMeId(id);
     id ? ls.set('ft-me', id) : ls.del('ft-me');
   }, []);
-  const byId = useMemo(() => new Map((tree?.people ?? []).map(p => [p.id, p])), [tree]);
-  const kinship = useMemo(() => buildKinship(tree?.relationships ?? []), [tree]);
+  // placeholders get live, descriptive names ("Parent of Cyriacus"); everything below uses this view
+  const view = useMemo(() => (tree ? withPlaceholderNames(tree) : null), [tree]);
+  const byId = useMemo(() => new Map((view?.people ?? []).map(p => [p.id, p])), [view]);
+  const kinship = useMemo(() => buildKinship(view?.relationships ?? []), [view]);
   const kin = kinship.kin, bloodKin = kinship.blood;
   const familyHelpers = useMemo(() => {
-    const fams = tree?.families ?? [];
+    const fams = view?.families ?? [];
     const byFam = new Map(fams.map((f, i) => [f.id, { f, slot: i < 8 ? i + 1 : 0 }]));
     const ofPerson = new Map<string, typeof fams>();
-    (tree?.memberships ?? []).forEach(m => {
+    (view?.memberships ?? []).forEach(m => {
       const f = byFam.get(m.family_id)?.f;
       if (f) ofPerson.set(m.person_id, [...(ofPerson.get(m.person_id) ?? []), f]);
     });
     // children with no family ticked take their parents' families (and so on down)
     const inherited = new Map<string, typeof fams>();
-    const parentLinks = (tree?.relationships ?? []).filter(r => r.type === 'parent_of');
+    const parentLinks = (view?.relationships ?? []).filter(r => r.type === 'parent_of');
     const shown = (id: string) => ofPerson.get(id) ?? inherited.get(id) ?? [];
     for (let changed = true, rounds = 0; changed && rounds < 30; rounds++) {
       changed = false;
-      for (const p of tree?.people ?? []) {
+      for (const p of view?.people ?? []) {
         if (ofPerson.has(p.id)) continue;
         const fromParents = [...new Map(parentLinks.filter(r => r.to_id === p.id).flatMap(r => shown(r.from_id)).map(f => [f.id, f])).values()];
         if (fromParents.length && fromParents.length !== (inherited.get(p.id)?.length ?? 0)) { inherited.set(p.id, fromParents); changed = true; }
@@ -103,16 +106,16 @@ export default function App() {
         : { families: inherited.get(id) ?? [], inherited: inherited.has(id) },
       familySlot: (id: string) => byFam.get(id)?.slot ?? 0,
     };
-  }, [tree]);
+  }, [view]);
 
-  if (!code || !familyName || !tree) {
+  if (!code || !familyName || !tree || !view) {
     return <JoinScreen loading={!!code && !error} error={error} onJoin={join} />;
   }
 
   const me = meId && byId.has(meId) ? meId : null;
   const ctxValue = {
-    code, familyName, tree, byId, meId: me, setMe, refresh, kin, bloodKin, adminPin, setAdminPin,
-    joinedFamilyId: joinedFamilyId && tree.families.some(f => f.id === joinedFamilyId) ? joinedFamilyId : null,
+    code, familyName, tree: view, byId, meId: me, setMe, refresh, kin, bloodKin, adminPin, setAdminPin,
+    joinedFamilyId: joinedFamilyId && view.families.some(f => f.id === joinedFamilyId) ? joinedFamilyId : null,
     chooseFamily: () => pickFamily(''), ...familyHelpers,
   };
 

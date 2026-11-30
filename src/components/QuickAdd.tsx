@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Edge } from '../api';
 import { toEdge } from '../relationships';
-import { relHelpers } from '../connect';
+import { isAncestor, relHelpers } from '../connect';
 import { useApp, callName } from '../store';
 import FamilyPicker from './FamilyPicker';
 import { PersonSelect } from './RelationPicker';
@@ -51,6 +51,11 @@ export default function QuickAdd({ anchorId, kind, onClose, onAdded }: {
     setErr(null);
     if (mode === 'new' && !name.trim()) return setErr('Please type their name.');
     if (mode === 'existing' && !existing) return setErr('Choose who it is.');
+    if (mode === 'existing') {
+      // no loops: someone can't be their own ancestor
+      if (kind === 'parent' && isAncestor(rels, anchorId, existing)) return setErr(`${nm(existing)} is already ${first}'s descendant, so they can't also be ${first}'s parent.`);
+      if (kind === 'child' && isAncestor(rels, existing, anchorId)) return setErr(`${nm(existing)} is already ${first}'s ancestor, so they can't also be ${first}'s child.`);
+    }
     setBusy(true);
     try {
       let id = existing;

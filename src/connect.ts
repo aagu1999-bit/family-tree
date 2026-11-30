@@ -9,11 +9,15 @@ import { callName } from './store';
 export const CONNECT_TYPES = [
   { key: 'sib', label: 'Brothers / sisters (share parents)', a: 1, b: 1, asym: false },
   { key: 'au', label: 'Aunt or uncle ↔ niece or nephew', a: 1, b: 2, asym: true, olderLabel: 'Who is the aunt / uncle?' },
+  { key: 'gau', label: 'Great-aunt / grand-uncle ↔ grand-niece / grand-nephew', a: 1, b: 3, asym: true, olderLabel: 'Who is the great-aunt / grand-uncle?' },
   { key: 'gp', label: 'Grandparent ↔ grandchild', a: 0, b: 2, asym: true, olderLabel: 'Who is the grandparent?' },
+  { key: 'ggp', label: 'Great-grandparent ↔ great-grandchild', a: 0, b: 3, asym: true, olderLabel: 'Who is the great-grandparent?' },
   { key: 'c1', label: 'First cousins (share grandparents)', a: 2, b: 2, asym: false },
   { key: 'c1r1', label: 'First cousins once removed', a: 2, b: 3, asym: true },
+  { key: 'c1r2', label: 'First cousins twice removed', a: 2, b: 4, asym: true },
   { key: 'c2', label: 'Second cousins (share great-grandparents)', a: 3, b: 3, asym: false },
   { key: 'c2r1', label: 'Second cousins once removed', a: 3, b: 4, asym: true },
+  { key: 'c2r2', label: 'Second cousins twice removed', a: 3, b: 5, asym: true },
   { key: 'c3', label: 'Third cousins (share great-great-grandparents)', a: 4, b: 4, asym: false },
   { key: 'c3r1', label: 'Third cousins once removed', a: 4, b: 5, asym: true },
   { key: 'c4', label: 'Fourth cousins', a: 5, b: 5, asym: false },
@@ -22,6 +26,23 @@ export const CONNECT_TYPES = [
 export type ConnectKey = (typeof CONNECT_TYPES)[number]['key'];
 
 type Ref = { id: string } | { temp: number };
+/** "through their other parent (not in the tree yet)" */
+export const NEW_PARENT = '__new__';
+
+/** Is `anc` already an ancestor of `desc`? (Used to block loops like someone becoming their own grandparent.) */
+export function isAncestor(rels: Relationship[], anc: string, desc: string) {
+  const seen = new Set<string>();
+  const queue = [desc];
+  while (queue.length) {
+    const cur = queue.shift()!;
+    for (const r of rels) {
+      if (r.type !== 'parent_of' || r.to_id !== cur || seen.has(r.from_id)) continue;
+      if (r.from_id === anc) return true;
+      seen.add(r.from_id); queue.push(r.from_id);
+    }
+  }
+  return false;
+}
 export type Plan = {
   create: { temp: number; label: string }[];
   edges: { from: Ref; to: Ref }[];
@@ -30,7 +51,7 @@ export type Plan = {
 };
 
 const first = (p?: Person) => callName(p?.full_name ?? '?');
-const ancestorWord = (i: number) => (i === 1 ? 'parent' : i === 2 ? 'grandparent' : `${'great-'.repeat(i - 2)}grandparent`);
+export const ancestorWord = (i: number) => (i === 1 ? 'parent' : i === 2 ? 'grandparent' : `${'great-'.repeat(i - 2)}grandparent`);
 
 export function relHelpers(rels: Relationship[]) {
   const realParents = (id: string) => rels.filter(r => r.type === 'parent_of' && r.to_id === id).map(r => r.from_id);
@@ -78,7 +99,8 @@ export function planConnection(
       let pick: string | undefined;
       if (cur) {
         const ps = effParents(cur);
-        if (ps.length === 1) pick = ps[0];
+        if (i === 1 && through[x] === NEW_PARENT) pick = undefined; // their other parent, not in the tree yet
+        else if (ps.length === 1) pick = ps[0];
         else if (ps.length > 1) pick = i === 1 && through[x] && ps.includes(through[x]!) ? through[x] : ps[0];
       }
       out.push(pick ? { id: pick } : null);
@@ -173,6 +195,27 @@ export function planConnection(
     for (const s of siblingGroup(ci)) {
       if (s !== ci && !realParents(s).length && !plan.edges.some(x => idOf(x.to) === s && JSON.stringify(x.from) === JSON.stringify(e.from))) {
         plan.edges.push({ from: e.from, to: { id: s } });
+      }
+    }
+  }
+  // name new placeholders the way the tree will show them: by their nearest known descendants
+  const realName = (r: Ref | null | undefined) => (r && 'id' in r ? first(people.get(r.id)) : null);
+  const word = (d: number) => { const w = ancestorWord(d); return w.charAt(0).toUpperCase() + w.slice(1); };
+  for (const c of plan.create) {
+    if (c.temp === ('temp' in C ? C.temp : -1)) {
+      // the shared ancestor: look down both sides for the nearest known people
+      for (let d = 1; d <= Math.max(dA, dB); d++) {
+        const names = [dA - d >= 0 ? realName(cA[dA - d]) : null, dB - d >= 0 ? realName(cB[dB - d]) : null].filter(Boolean) as string[];
+        if (names.length) { c.label = `${word(d)} of ${[...new Set(names)].join(' & ')}`; break; }
+      }
+      continue;
+    }
+    for (const [, ch] of [[a, cA], [b, cB]] as [string, (Ref | null)[]][]) {
+      const i = ch.findIndex(r => r && 'temp' in r && r.temp === c.temp);
+      if (i < 0) continue;
+      for (let d = 1; d <= i; d++) {
+        const n = realName(ch[i - d]);
+        if (n) { c.label = `${word(d)} of ${n}`; break; }
       }
     }
   }
