@@ -123,18 +123,28 @@ export function planConnection(
         .map(r => (r.from_id === cId ? r.to_id : r.from_id)).filter(sp => realParents(knownBelow).includes(sp));
     }
   } else {
-    const label = dA === 1 && dB === 1 ? `Parent of ${first(people.get(a))} & ${first(people.get(b))}` : `Shared ancestor of ${first(people.get(a))} & ${first(people.get(b))}`;
+    // say what the shared ancestor is to each side, e.g. "Shared grandparent of Julia & Martin",
+    // "John's parent (Getrude's grandparent)"
+    const fa = first(people.get(a)), fb = first(people.get(b));
+    const label = dA === dB
+      ? (dA === 1 ? `Parent of ${fa} & ${fb}` : `Shared ${ancestorWord(dA)} of ${fa} & ${fb}`)
+      : dA < dB ? `${fa}'s ${ancestorWord(dA)} (${fb}'s ${ancestorWord(dB)})` : `${fb}'s ${ancestorWord(dB)} (${fa}'s ${ancestorWord(dA)})`;
     plan.create.push({ temp: 0, label });
     C = { temp: 0 };
   }
 
   const sides: [string, (Ref | null)[], number][] = [[a, cA, dA], [b, cB, dB]];
+  // the person just below the shared ancestor on each side (if already in the tree): used to explain
+  // a new placeholder, e.g. "Getrude's parent (John's sibling)"
+  const topBelow = { [a]: belowA, [b]: belowB };
   for (const [x, c, k] of sides) {
+    const otherTop = topBelow[x === a ? b : a];
     // fill gaps with placeholders
     for (let i = 1; i < k; i++) {
       if (!c[i]) {
         const temp = plan.create.length;
-        plan.create.push({ temp, label: `${first(people.get(x))}'s ${ancestorWord(i)}` });
+        const hint = i === k - 1 && otherTop ? ` (${first(people.get(otherTop))}'s sibling)` : '';
+        plan.create.push({ temp, label: `${first(people.get(x))}'s ${ancestorWord(i)}${hint}` });
         c[i] = { temp };
       }
     }
