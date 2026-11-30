@@ -59,6 +59,8 @@ export const familyNameFrom = (typed: string) => {
 const TITLES = /^(uncle|aunt|aunty|auntie|cousin|grandpa|grandma|grandmother|grandfather|granny|papa|mama|mum|mom|dad|daddy|mummy|brother|sister|bro|sis|mr|mrs|ms|miss|dr|chief|sir|lady|nna|nne|nnem|nnam|deacon|pastor|rev)\.?$/i;
 /** What you'd call someone in a sentence: "Uncle Anayo" -> "Anayo", "Julia Durugo" -> "Julia". */
 export const callName = (fullName: string) => {
+  // descriptive names ("Cynthia's grandparent", "Shared ancestor of …") are used whole
+  if (/'s\s|^(shared ancestor|parent of|parents not)/i.test(fullName)) return fullName.trim();
   const words = fullName.trim().split(/\s+/);
   while (words.length > 1 && TITLES.test(words[0])) words.shift();
   return words[0] ?? fullName;

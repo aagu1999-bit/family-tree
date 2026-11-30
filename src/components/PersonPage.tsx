@@ -94,8 +94,8 @@ export default function PersonPage({ id }: { id: string }) {
           </div>
           {p.bio && <p className="bio">{p.bio}</p>}
           <div className="actions">
-            <a className="btn small" href={`#/edit/${id}`}>Edit</a>
-            {!meId && !p.deceased && <button className="btn small" onClick={() => setMe(id)}>This is me</button>}
+            {!p.placeholder && <a className="btn small" href={`#/edit/${id}`}>Edit</a>}
+            {!meId && !p.deceased && !p.placeholder && <button className="btn small" onClick={() => setMe(id)}>This is me</button>}
             {meId && !isMe && <a className="btn small" href={`#/relate?a=${meId}&b=${id}`}>How am I related?</a>}
           </div>
         </div>
