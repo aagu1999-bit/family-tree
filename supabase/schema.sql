@@ -33,6 +33,11 @@ create table if not exists public.people (
 
 -- Placeholders: ancestors added to connect relatives ("not named yet"); anyone can name them.
 alter table public.people add column if not exists placeholder boolean not null default false;
+-- people created by the "connect relatives" tool before this column existed keep their automatic names
+update public.people set placeholder = true
+where not placeholder
+  and (full_name ~ '^(Shared ancestor of|Parent of) .+ & .+$'
+       or full_name ~ '''s (parent|grandparent|(great-)+grandparent)$');
 
 -- Directed edges. Symmetric types (spouse/sibling/cousin) are stored once.
 create table if not exists public.relationships (

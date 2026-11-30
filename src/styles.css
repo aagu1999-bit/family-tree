@@ -352,3 +352,8 @@ legend { font-weight: 600; padding: 0 6px; }
 
 .add-area { margin-top: 16px; }
 .add-area .quick-add { margin-bottom: 0; }
+
+.fam-tag.inherited { border-style: dashed; color: var(--muted); }
+.fam-inline { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 8px 0; text-align: left; }
+.fam-inline .fam-label { text-align: left; margin-bottom: 6px; }
+.linklike.small { font-size: .85rem; }

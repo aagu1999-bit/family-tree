@@ -7,6 +7,7 @@ import FamilyView from './FamilyView';
 import QuickAdd, { type QuickKind } from './QuickAdd';
 import ConnectBuilder from './ConnectBuilder';
 import MergeDialog from './MergeDialog';
+import FamilyPicker from './FamilyPicker';
 
 export default function PersonPage({ id }: { id: string }) {
   const { code, tree, byId, meId, setMe, refresh, kin, familiesOf, familySlot, adminPin } = useApp();
@@ -16,6 +17,17 @@ export default function PersonPage({ id }: { id: string }) {
   const [adding, setAdding] = useState<QuickKind | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [merging, setMerging] = useState<'placeholder' | 'admin' | null>(null);
+  const [famEdit, setFamEdit] = useState<string[] | null>(null);
+  const [famBusy, setFamBusy] = useState(false);
+  const { shownFamiliesOf } = useApp();
+
+  async function saveFamilies() {
+    if (!famEdit) return;
+    setFamBusy(true);
+    try { await api.setPersonFamilies(code, id, famEdit); await refresh(); setFamEdit(null); }
+    catch (e) { alert((e as Error).message); }
+    setFamBusy(false);
+  }
 
   const rels = tree.relationships.filter(r => r.from_id === id || r.to_id === id);
   const age = displayAge(p);
@@ -52,9 +64,27 @@ export default function PersonPage({ id }: { id: string }) {
         <div className="profile-main">
           <h2>{p.full_name}{p.deceased && <span className="tag">In memory</span>}{isMe && <span className="tag you">You</span>}</h2>
           {meId && !isMe && kin(meId, id) && <p className="kin-line">Your <b>{kin(meId, id)!.label.toLowerCase()}</b></p>}
-          {familiesOf(id).length > 0 && (
+          {famEdit === null ? (
             <div className="fam-tags">
               {familiesOf(id).map(f => <span key={f.id} className="fam-tag"><i className="fam-dot" data-slot={familySlot(f.id)} />{f.name}</span>)}
+              {familiesOf(id).length === 0 && shownFamiliesOf(id).families.map(f => (
+                <span key={f.id} className="fam-tag inherited" title="From their parents"><i className="fam-dot" data-slot={familySlot(f.id)} />{f.name} (from parents)</span>
+              ))}
+              {!p.placeholder && (
+                <button className="linklike small" onClick={() => setFamEdit(familiesOf(id).map(f => f.id))}>
+                  {familiesOf(id).length ? 'Change families' : isMe ? '+ Add your family' : '+ Add their family'}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="fam-inline">
+              <div className="fam-label">{isMe ? 'Which families are you part of?' : `Which families is ${first} part of?`}</div>
+              <FamilyPicker value={famEdit} onChange={setFamEdit} />
+              <p className="hint">Tick every one that applies, e.g. the family {isMe ? 'you were' : 'they were'} born into and the one married into.</p>
+              <div className="actions">
+                <button className="btn small primary" disabled={famBusy} onClick={saveFamilies}>{famBusy ? 'Saving…' : 'Save'}</button>
+                <button className="btn small" onClick={() => setFamEdit(null)}>Cancel</button>
+              </div>
             </div>
           )}
           <div className="facts">

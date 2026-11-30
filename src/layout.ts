@@ -82,27 +82,45 @@ export function layoutBranch(ids: string[], allRels: Relationship[]): Branch {
     row.forEach((id, i) => x.set(id, placed[i] + shift));
   };
 
-  // Put partners side by side. Either partner can move, so try both and keep the order
-  // with fewer "out of place" pairs (each partner stays on the side of their own family).
+  // Put partners side by side: married people (in this row) form one block, blocks are ordered by
+  // where their family sits, and inside a block the blood relative stays next to their own siblings
+  // (in-laws on the outside). Works when several siblings each have a spouse.
   const keepCouplesTogether = (row: string[], desired: Map<string, number>) => {
-    const inversions = (order: string[]) => {
-      let n = 0;
-      for (let a = 0; a < order.length; a++) for (let b = a + 1; b < order.length; b++) {
-        const da = desired.get(order[a]), db = desired.get(order[b]);
-        if (da !== undefined && db !== undefined && da > db) n++;
-      }
-      return n;
+    const inRow = new Set(row);
+    const root = new Map(row.map(id => [id, id]));
+    const find = (v: string): string => (root.get(v) === v ? v : find(root.get(v)!));
+    const spousesIn = (id: string) => peersOf(id).filter(p => p.spouse && inRow.has(p.id)).map(p => p.id);
+    row.forEach(id => spousesIn(id).forEach(o => root.set(find(id), find(o))));
+    const blocks = new Map<string, string[]>();
+    row.forEach(id => blocks.set(find(id), [...(blocks.get(find(id)) ?? []), id]));
+    const mean = (ids: string[]) => {
+      const v = ids.map(i => desired.get(i)).filter((n): n is number => n !== undefined);
+      return v.length ? avg(v) : Infinity;
     };
-    for (let i = 0; i < row.length; i++) {
-      for (const p of peersOf(row[i]).filter(p => p.spouse)) {
-        const j = row.indexOf(p.id);
-        if (j <= i + 1) continue;
-        const pullRight = row.filter((_, k) => k !== j); pullRight.splice(i + 1, 0, row[j]); // partner moves next to row[i]
-        const pushLeft = row.filter((_, k) => k !== i); pushLeft.splice(j - 1, 0, row[i]);  // row[i] moves next to partner
-        const best = inversions(pushLeft) < inversions(pullRight) ? pushLeft : pullRight;
-        row.splice(0, row.length, ...best);
+    const ordered = [...blocks.values()].sort((A, B) => mean(A) - mean(B) || Math.min(...A.map(i => rank.get(i)!)) - Math.min(...B.map(i => rank.get(i)!)));
+    const hasParents = (id: string) => parentsOf(id).some(p => x.has(p));
+    const out: string[] = [];
+    ordered.forEach((block, bi) => {
+      let inner = [...block].sort((m, n) => (desired.get(m) ?? Infinity) - (desired.get(n) ?? Infinity) || rank.get(m)! - rank.get(n)!);
+      if (inner.length > 2) {
+        // someone with two partners goes in the middle
+        const hub = inner.reduce((h, id) => (spousesIn(id).length > spousesIn(h).length ? id : h), inner[0]);
+        const rest = inner.filter(i => i !== hub);
+        inner = [...rest.slice(0, Math.ceil(rest.length / 2)), hub, ...rest.slice(Math.ceil(rest.length / 2))];
+      } else if (inner.length === 2) {
+        const [m, n] = inner;
+        const blood = hasParents(m) && !hasParents(n) ? m : hasParents(n) && !hasParents(m) ? n : null;
+        if (blood) {
+          // which side are the blood relative's siblings on?
+          const sibs = row.filter(o => o !== blood && parentsOf(o).some(p => parentsOf(blood).includes(p)));
+          const sibBlocks = sibs.map(o => ordered.findIndex(B => B.includes(o)));
+          const sibSide = sibBlocks.length ? avg(sibBlocks) - bi : 0;
+          inner = sibSide > 0 ? [blood === m ? n : m, blood] : [blood, blood === m ? n : m];
+        }
       }
-    }
+      out.push(...inner);
+    });
+    row.splice(0, row.length, ...out);
   };
 
   // 2. top-down: children under the middle of their parents; in-laws beside their partner
