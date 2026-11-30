@@ -5,7 +5,7 @@ import { PersonSelect } from './RelationPicker';
 import PersonChip from './PersonChip';
 
 export default function Relate() {
-  const { tree, byId, meId } = useApp();
+  const { tree, byId, meId, kin } = useApp();
   const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
   const [a, setA] = useState(params.get('a') ?? meId ?? '');
   const [b, setB] = useState(params.get('b') ?? '');
@@ -21,7 +21,14 @@ export default function Relate() {
         <PersonSelect value={b} onChange={setB} people={tree.people} placeholder="Second person…" />
       </div>
       {a && b && a !== b && (
-        path ? (
+        path || kin(a, b) ? (<>
+          {kin(a, b) && (
+            <p className="kin-answer">
+              <b>{name(b)}</b> is {a === meId ? 'your' : <><b>{name(a)}</b>'s</>} <b>{kin(a, b)!.label.toLowerCase()}</b>.
+              {kin(b, a) && <span className="muted"> ({a === meId ? 'You are' : `${name(a)} is`} {name(b).split(' ')[0]}'s {kin(b, a)!.label.toLowerCase()}.)</span>}
+            </p>
+          )}
+          {path && (
           <ol className="path">
             <li><PersonChip id={a} /></li>
             {path.map((s, i) => (
@@ -31,7 +38,8 @@ export default function Relate() {
               </li>
             ))}
           </ol>
-        ) : (
+          )}
+        </>) : (
           <p className="notice">No link recorded between them yet. Adding parents for each person usually connects the branches.</p>
         )
       )}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp, go, theFamily } from '../store';
-import FamilyView from './FamilyView';
+import MyFamily from './MyFamily';
 import Avatar from './Avatar';
 import InviteBox from './InviteBox';
 
@@ -20,7 +20,7 @@ export default function Home() {
             <a className="btn" href="#/tree">See the whole tree</a>
           </div>
         </div>
-        <section className="card"><FamilyView id={me.id} /></section>
+        <MyFamily id={me.id} />
         <p className="muted center">{tree.people.length} people in {theFamily(familyName)} tree · tap anyone to explore their branch</p>
         <InviteBox />
       </>

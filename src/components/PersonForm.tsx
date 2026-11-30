@@ -5,6 +5,7 @@ import { findSimilar, toEdge } from '../relationships';
 import { go, useApp } from '../store';
 import type { PersonInput } from '../types';
 import Avatar from './Avatar';
+import FamilyPicker from './FamilyPicker';
 import { PersonSelect, RelSelect, type Link } from './RelationPicker';
 
 type Mode = 'self' | 'relative' | 'edit';
@@ -18,7 +19,7 @@ function ageFrom(birthday: string): number | null {
 }
 
 export default function PersonForm({ mode, editId }: { mode: Mode; editId?: string }) {
-  const { code, tree, byId, meId, setMe, refresh } = useApp();
+  const { code, tree, byId, meId, setMe, refresh, familiesOf, joinedFamilyId } = useApp();
   const existing = editId ? byId.get(editId) : undefined;
   const isSelf = mode === 'self' || (mode === 'edit' && editId === meId);
 
@@ -35,6 +36,8 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [links, setLinks] = useState<Link[]>([{ personId: mode === 'relative' && meId ? meId : '', rel: '' }]);
+  const [families, setFamilies] = useState<string[]>(() =>
+    existing ? familiesOf(existing.id).map(f => f.id) : joinedFamilyId ? [joinedFamilyId] : []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -78,6 +81,8 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
         deceased: isSelf ? false : f.deceased,
       };
       const id = await api.savePerson(code, input);
+      const before = existing ? familiesOf(existing.id).map(f => f.id).sort().join() : '';
+      if (families.slice().sort().join() !== before) await api.setPersonFamilies(code, id, families);
       for (const l of links) {
         if (!l.personId || !l.rel) continue;
         // self:     "<selected> is my <rel>"            -> selected relative to the new person
@@ -157,6 +162,12 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
         <textarea rows={4} maxLength={2000} value={f.bio} onChange={e => set('bio', e.target.value)}
           placeholder={isSelf ? 'What do you do, where did you grow up, what should family know about you?' : 'A few words about them'} />
       </label>
+
+      <fieldset>
+        <legend>Family name{isSelf ? 's you belong to' : ''} <span className="opt">optional</span></legend>
+        <FamilyPicker value={families} onChange={setFamilies} />
+        <p className="hint">Pick every family {isSelf ? 'you' : 'they'} belong to, e.g. the one {isSelf ? 'you were' : 'they were'} born into and one married into.</p>
+      </fieldset>
 
       {!isSelf && (
         <label className="check"><input type="checkbox" checked={f.deceased} onChange={e => set('deceased', e.target.checked)} /> Has passed away</label>

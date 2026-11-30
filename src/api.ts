@@ -1,46 +1,71 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Person, PersonInput, RelType, Relationship, Tree } from './types';
+import type { Family, JoinInfo, Membership, Person, PersonInput, RelType, Relationship, Tree } from './types';
+
+export type Edge = { from: string; to: string; type: RelType };
 
 export interface Api {
   demo: boolean;
   setupStatus(): Promise<'new' | 'ready'>;
-  setup(familyName: string, code: string): Promise<void>;
-  checkCode(code: string): Promise<string | null>;
+  setup(treeName: string, code: string): Promise<void>;
+  /** Accepts the main code or any family's invite code. */
+  join(code: string): Promise<JoinInfo | null>;
   load(code: string): Promise<Tree>;
   savePerson(code: string, p: PersonInput): Promise<string>;
   deletePerson(code: string, id: string): Promise<void>;
   addRelationship(code: string, from: string, to: string, type: RelType): Promise<void>;
+  addRelationships(code: string, edges: Edge[]): Promise<void>;
   deleteRelationship(code: string, id: string): Promise<void>;
+  createFamily(code: string, name: string): Promise<string>;
+  setPersonFamilies(code: string, personId: string, familyIds: string[]): Promise<void>;
+  bulkAdd(code: string, names: string[], familyIds: string[]): Promise<string[]>;
   uploadPhoto(img: Blob): Promise<string>;
 }
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
+const SCHEMA_HINT = 'The database needs updating: in Supabase, open SQL Editor, paste in all of supabase/schema.sql and click Run.';
+
 function supabaseApi(): Api {
   const sb = createClient(url!, key!);
   const rpc = async <T>(fn: string, args: Record<string, unknown>): Promise<T> => {
     const { data, error } = await sb.rpc(fn, args);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(/could not find the function/i.test(error.message) ? SCHEMA_HINT : error.message);
     return data as T;
   };
   return {
     demo: false,
     setupStatus: () => rpc<'new' | 'ready'>('ft_setup_status', {}),
-    setup: (familyName, code) => rpc('ft_setup', { p_name: familyName, p_code: code }),
-    checkCode: code => rpc<string | null>('ft_check_code', { p_code: code }),
+    setup: (treeName, code) => rpc('ft_setup', { p_name: treeName, p_code: code }),
+    async join(code) {
+      try {
+        return await rpc<JoinInfo | null>('ft_join', { p_code: code });
+      } catch (e) {
+        // database from before families existed: fall back to the old check
+        if ((e as Error).message !== SCHEMA_HINT) throw e;
+        const name = await rpc<string | null>('ft_check_code', { p_code: code });
+        return name ? { tree_name: name } : null;
+      }
+    },
     async load(code) {
-      const [people, relationships] = await Promise.all([
+      const [people, relationships, families, memberships] = await Promise.all([
         rpc<Person[]>('ft_list_people', { p_code: code }),
         rpc<Relationship[]>('ft_list_relationships', { p_code: code }),
+        rpc<Family[]>('ft_list_families', { p_code: code }).catch(() => [] as Family[]),
+        rpc<Membership[]>('ft_list_person_families', { p_code: code }).catch(() => [] as Membership[]),
       ]);
-      return { people, relationships };
+      return { people, relationships, families, memberships };
     },
     savePerson: (code, p) => rpc<string>('ft_save_person', { p_code: code, p }),
     deletePerson: (code, id) => rpc('ft_delete_person', { p_code: code, p_id: id }),
     addRelationship: (code, from, to, type) =>
       rpc('ft_add_relationship', { p_code: code, p_from: from, p_to: to, p_type: type }),
+    addRelationships: (code, edges) => (edges.length ? rpc('ft_add_relationships', { p_code: code, p_edges: edges }) : Promise.resolve()),
     deleteRelationship: (code, id) => rpc('ft_delete_relationship', { p_code: code, p_id: id }),
+    createFamily: (code, name) => rpc<string>('ft_create_family', { p_code: code, p_name: name }),
+    setPersonFamilies: (code, personId, familyIds) =>
+      rpc('ft_set_person_families', { p_code: code, p_person: personId, p_family_ids: familyIds }),
+    bulkAdd: (code, names, familyIds) => rpc<string[]>('ft_bulk_add_people', { p_code: code, p_names: names, p_family_ids: familyIds }),
     async uploadPhoto(img) {
       const path = `${crypto.randomUUID()}.jpg`;
       const { error } = await sb.storage.from('photos').upload(path, img, { contentType: 'image/jpeg' });
@@ -52,7 +77,7 @@ function supabaseApi(): Api {
 
 /** Browser-only stand-in used when Supabase isn't configured. Data stays on this device. */
 function demoApi(): Api {
-  const KEY = 'ft-demo-tree';
+  const KEY = 'ft-demo-tree-v2';
   const read = (): Tree => {
     try {
       const raw = localStorage.getItem(KEY);
@@ -63,42 +88,73 @@ function demoApi(): Api {
   const write = (t: Tree) => {
     try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* quota / private mode */ }
   };
+  const addEdge = (t: Tree, { from, to, type }: Edge) => {
+    if (['spouse_of', 'sibling_of', 'cousin_of'].includes(type) && from > to) [from, to] = [to, from];
+    if (!t.relationships.some(r => r.from_id === from && r.to_id === to && r.type === type))
+      t.relationships.push({ id: crypto.randomUUID(), from_id: from, to_id: to, type });
+  };
+  const blank = (full_name: string): Person => ({
+    id: crypto.randomUUID(), full_name, age: null, birthday: null, country: null, region: null,
+    bio: null, photo_url: null, deceased: false, created_at: new Date().toISOString(),
+  });
   return {
     demo: true,
     setupStatus: async () => 'ready',
     setup: async () => {},
-    checkCode: async code => (code.trim().toLowerCase() === 'demo' ? 'Demo Family' : null),
+    async join(code) {
+      const c = code.trim().toLowerCase();
+      if (c === 'demo') return { tree_name: 'Demo Family' };
+      const f = read().families.find(x => x.invite_code === c);
+      return f ? { tree_name: 'Demo Family', family_id: f.id, family_name: f.name } : null;
+    },
     load: async () => read(),
     async savePerson(_c, p) {
       const t = read();
-      if (p.id) {
-        t.people = t.people.map(x => (x.id === p.id ? { ...x, ...p, id: x.id } : x));
-      } else {
-        const id = crypto.randomUUID();
-        t.people.push({ ...p, id, created_at: new Date().toISOString() });
-        p = { ...p, id };
-      }
+      let id = p.id;
+      if (id) t.people = t.people.map(x => (x.id === id ? { ...x, ...p, id: x.id } : x));
+      else { id = crypto.randomUUID(); t.people.push({ ...p, id, created_at: new Date().toISOString() }); }
       t.people.sort((a, b) => a.full_name.localeCompare(b.full_name));
       write(t);
-      return p.id!;
+      return id;
     },
     async deletePerson(_c, id) {
       const t = read();
       t.people = t.people.filter(p => p.id !== id);
       t.relationships = t.relationships.filter(r => r.from_id !== id && r.to_id !== id);
+      t.memberships = t.memberships.filter(m => m.person_id !== id);
       write(t);
     },
-    async addRelationship(_c, from, to, type) {
-      const t = read();
-      if (['spouse_of', 'sibling_of', 'cousin_of'].includes(type) && from > to) [from, to] = [to, from];
-      if (!t.relationships.some(r => r.from_id === from && r.to_id === to && r.type === type))
-        t.relationships.push({ id: crypto.randomUUID(), from_id: from, to_id: to, type });
-      write(t);
-    },
+    async addRelationship(_c, from, to, type) { const t = read(); addEdge(t, { from, to, type }); write(t); },
+    async addRelationships(_c, edges) { const t = read(); edges.forEach(e => addEdge(t, e)); write(t); },
     async deleteRelationship(_c, id) {
       const t = read();
       t.relationships = t.relationships.filter(r => r.id !== id);
       write(t);
+    },
+    async createFamily(_c, name) {
+      const t = read();
+      const existing = t.families.find(f => f.name.toLowerCase() === name.trim().toLowerCase());
+      if (existing) return existing.id;
+      const slug = name.trim().toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'family';
+      const f = { id: crypto.randomUUID(), name: name.trim(), invite_code: `${slug}-demo` };
+      t.families.push(f);
+      write(t);
+      return f.id;
+    },
+    async setPersonFamilies(_c, personId, familyIds) {
+      const t = read();
+      t.memberships = t.memberships.filter(m => m.person_id !== personId)
+        .concat(familyIds.map(family_id => ({ person_id: personId, family_id })));
+      write(t);
+    },
+    async bulkAdd(_c, names, familyIds) {
+      const t = read();
+      const added = names.map(n => n.trim()).filter(Boolean).map(blank);
+      t.people.push(...added);
+      t.people.sort((a, b) => a.full_name.localeCompare(b.full_name));
+      added.forEach(p => familyIds.forEach(family_id => t.memberships.push({ person_id: p.id, family_id })));
+      write(t);
+      return added.map(p => p.id);
     },
     uploadPhoto: img =>
       new Promise(res => {
@@ -123,12 +179,21 @@ function seed(): Tree {
     mk('p3', 'Aunt Linda', 56, 'United States', 'Texas', 'Married to David. Runs a bakery.'),
     mk('c3', 'Ben', 22, 'United States', 'Texas'),
     mk('p4', 'Uncle Mark', 57, 'United Kingdom', 'London'),
+    mk('lp', 'Grandpa Walter', 82, 'United States', 'Ohio'),
+    mk('ls', 'Uncle Frank', 52, 'United States', 'Ohio'),
+    mk('lc', 'Cousin Jess', 25, 'United States', 'Ohio'),
     mk('x1', 'Robert Mills', 79, 'Jamaica', 'Kingston'),
     mk('x2', 'Helen Mills', 77, 'Jamaica', 'Kingston'),
     mk('x3', 'Tom Mills', 50, 'United States', 'Florida', 'Probably related to Grandma Grace? Still figuring it out.'),
     mk('z1', 'Cousin Ray', 40, 'Ghana', 'Accra', 'Not sure where I fit yet!'),
   ];
   const r = (from_id: string, to_id: string, type: RelType): Relationship => ({ id: `${from_id}-${to_id}-${type}`, from_id, to_id, type });
+  const families: Family[] = [
+    { id: 'f1', name: 'The Carter Family', invite_code: 'carter-demo' },
+    { id: 'f2', name: 'The Bennett Family', invite_code: 'bennett-demo' },
+    { id: 'f3', name: 'The Mills Family', invite_code: 'mills-demo' },
+  ];
+  const tag = (family_id: string, ...ids: string[]) => ids.map(person_id => ({ person_id, family_id }));
   return {
     people: people.sort((a, b) => a.full_name.localeCompare(b.full_name)),
     relationships: [
@@ -137,10 +202,17 @@ function seed(): Tree {
       r('g1', 'p2', 'parent_of'), r('g2', 'p2', 'parent_of'),
       r('p1', 'c1', 'parent_of'),
       r('p2', 'c2', 'parent_of'),
-      r('c1', 'c2', 'cousin_of'),
       r('p1', 'p3', 'spouse_of'), r('p1', 'c3', 'parent_of'), r('p3', 'c3', 'parent_of'),
       r('p2', 'p4', 'spouse_of'), r('p4', 'c2', 'parent_of'),
+      // Linda's side: her father and brother, and her brother's daughter
+      r('lp', 'p3', 'parent_of'), r('lp', 'ls', 'parent_of'), r('ls', 'lc', 'parent_of'),
       r('x1', 'x2', 'spouse_of'), r('x1', 'x3', 'parent_of'), r('x2', 'x3', 'parent_of'),
+    ],
+    families,
+    memberships: [
+      ...tag('f1', 'g1', 'g2', 'p1', 'p2', 'c1', 'c2', 'c3'),
+      ...tag('f2', 'p3', 'lp', 'ls', 'lc', 'c3'),
+      ...tag('f3', 'x1', 'x2', 'x3'),
     ],
   };
 }

@@ -7,7 +7,7 @@ import FamilyView from './FamilyView';
 import { PersonSelect, RelSelect } from './RelationPicker';
 
 export default function PersonPage({ id }: { id: string }) {
-  const { code, tree, byId, meId, setMe, refresh } = useApp();
+  const { code, tree, byId, meId, setMe, refresh, kin, familiesOf, familySlot } = useApp();
   const p = byId.get(id)!;
   const isMe = id === meId;
   const first = p.full_name.split(' ')[0];
@@ -53,6 +53,12 @@ export default function PersonPage({ id }: { id: string }) {
         <Avatar person={p} size={112} />
         <div className="profile-main">
           <h2>{p.full_name}{p.deceased && <span className="tag">In memory</span>}{isMe && <span className="tag you">You</span>}</h2>
+          {meId && !isMe && kin(meId, id) && <p className="kin-line">Your <b>{kin(meId, id)!.label.toLowerCase()}</b></p>}
+          {familiesOf(id).length > 0 && (
+            <div className="fam-tags">
+              {familiesOf(id).map(f => <span key={f.id} className="fam-tag"><i className="fam-dot" data-slot={familySlot(f.id)} />{f.name}</span>)}
+            </div>
+          )}
           <div className="facts">
             {age !== null && <span>{p.deceased ? `${age} years` : `Age ${age}`}</span>}
             {p.birthday && <span>🎂 {new Date(p.birthday + 'T00:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</span>}

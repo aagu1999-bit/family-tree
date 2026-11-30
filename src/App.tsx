@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
 import { AppCtx, go, ls } from './store';
+import { buildKinship } from './kinship';
 import type { Tree } from './types';
 import JoinScreen from './components/JoinScreen';
 import Home from './components/Home';
@@ -9,6 +10,8 @@ import PersonForm from './components/PersonForm';
 import Directory from './components/Directory';
 import Relate from './components/Relate';
 import WholeTree from './components/WholeTree';
+import Families from './components/Families';
+import BulkAdd from './components/BulkAdd';
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash.slice(1) || '/');
@@ -30,16 +33,18 @@ export default function App() {
   const [tree, setTree] = useState<Tree | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [meId, setMeId] = useState<string | null>(() => ls.get('ft-me'));
+  const [joinedFamilyId, setJoinedFamilyId] = useState<string | null>(() => ls.get('ft-family'));
   const route = useHash();
 
   const join = useCallback(async (c: string) => {
     setError(null);
     try {
-      const name = await api.checkCode(c);
-      if (!name) { setError("That family code didn't work. Check the link you were sent."); setCode(null); ls.del('ft-code'); return; }
+      const info = await api.join(c);
+      if (!info) { setError("That family code didn't work. Check the link you were sent."); setCode(null); ls.del('ft-code'); return; }
       ls.set('ft-code', c);
       setCode(c);
-      setFamilyName(name);
+      setFamilyName(info.tree_name);
+      if (info.family_id) { setJoinedFamilyId(info.family_id); ls.set('ft-family', info.family_id); }
       setTree(await api.load(c));
       // tidy the code out of the address bar once remembered
       if (window.location.search) history.replaceState(null, '', window.location.pathname + window.location.hash);
@@ -56,6 +61,20 @@ export default function App() {
     id ? ls.set('ft-me', id) : ls.del('ft-me');
   }, []);
   const byId = useMemo(() => new Map((tree?.people ?? []).map(p => [p.id, p])), [tree]);
+  const kin = useMemo(() => buildKinship(tree?.relationships ?? []).kin, [tree]);
+  const familyHelpers = useMemo(() => {
+    const fams = tree?.families ?? [];
+    const byFam = new Map(fams.map((f, i) => [f.id, { f, slot: i < 8 ? i + 1 : 0 }]));
+    const ofPerson = new Map<string, typeof fams>();
+    (tree?.memberships ?? []).forEach(m => {
+      const f = byFam.get(m.family_id)?.f;
+      if (f) ofPerson.set(m.person_id, [...(ofPerson.get(m.person_id) ?? []), f]);
+    });
+    return {
+      familiesOf: (id: string) => ofPerson.get(id) ?? [],
+      familySlot: (id: string) => byFam.get(id)?.slot ?? 0,
+    };
+  }, [tree]);
 
   if (!code || !familyName || !tree) {
     return <JoinScreen loading={!!code && !error} error={error} onJoin={join} />;
@@ -71,16 +90,20 @@ export default function App() {
   else if (section === 'people') page = <Directory />;
   else if (section === 'relate') page = <Relate />;
   else if (section === 'tree') page = <WholeTree />;
+  else if (section === 'families') page = <Families />;
+  else if (section === 'bulk') page = <BulkAdd />;
   else page = <Home />;
 
   return (
-    <AppCtx.Provider value={{ code, familyName, tree, byId, meId: me, setMe, refresh }}>
+    <AppCtx.Provider value={{ code, familyName, tree, byId, meId: me, setMe, refresh, kin,
+      joinedFamilyId: joinedFamilyId && tree.families.some(f => f.id === joinedFamilyId) ? joinedFamilyId : null, ...familyHelpers }}>
       <header className="topbar">
         <a className="brand" href="#/">🌳 {familyName}</a>
         <nav>
           <a href="#/" className={!section ? 'on' : ''}>Home</a>
-          <a href="#/tree" className={section === 'tree' ? 'on' : ''}>Full tree</a>
+          <a href="#/tree" className={section === 'tree' ? 'on' : ''}>Tree</a>
           <a href="#/people" className={section === 'people' ? 'on' : ''}>People</a>
+          <a href="#/families" className={section === 'families' ? 'on' : ''}>Families</a>
           <a href="#/relate" className={section === 'relate' ? 'on' : ''}>Related?</a>
         </nav>
       </header>
@@ -89,7 +112,7 @@ export default function App() {
       )}
       <main>{page}</main>
       <footer className="foot">
-        <button className="linklike" onClick={() => { ls.del('ft-code'); setMe(null); setFamilyName(null); setCode(null); go('/'); }}>
+        <button className="linklike" onClick={() => { ls.del('ft-code'); ls.del('ft-family'); setJoinedFamilyId(null); setMe(null); setFamilyName(null); setCode(null); go('/'); }}>
           Leave this tree on this device
         </button>
       </footer>

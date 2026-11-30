@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AVATAR, NODE_W, ROW_H, layoutBranch, splitBranches, type Branch } from '../layout';
 import { roleOfOther } from '../relationships';
-import { theFamily, useApp } from '../store';
+import { ls, theFamily, useApp } from '../store';
+import WebView from './WebView';
 import Avatar from './Avatar';
 import PersonChip from './PersonChip';
 import { PersonSelect } from './RelationPicker';
@@ -118,7 +119,7 @@ function Canvas({ branch, highlight }: { branch: Branch; highlight: string | nul
   );
 }
 
-export default function WholeTree() {
+function Generations() {
   const { tree, familyName } = useApp();
   const [find, setFind] = useState('');
   const { connected, loners } = useMemo(() => splitBranches(tree.people, tree.relationships), [tree]);
@@ -135,8 +136,7 @@ export default function WholeTree() {
     <>
       <section className="card">
         <div className="dir-head">
-          <h2>The whole {theFamily(familyName).replace(/^the /, '')} tree</h2>
-          <a className="btn small primary" href="#/add">+ Add a relative</a>
+          <h2>The whole {theFamily(familyName).replace(/^the /, '')} tree, by generation</h2>
         </div>
         <p className="muted small">
           {tree.people.length} people · {branches.length} {branches.length === 1 ? 'branch' : 'branches'}
@@ -171,6 +171,33 @@ export default function WholeTree() {
           <div className="fam-people loners">
             {loners.map(id => <div key={id} className={id === lonerHit ? 'hl-wrap' : ''}><PersonChip id={id} /></div>)}
           </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+export default function WholeTree() {
+  const { tree, familyName } = useApp();
+  const [mode, setMode] = useState<'web' | 'gens'>(() => (ls.get('ft-tree-view') === 'gens' ? 'gens' : 'web'));
+  const pick = (m: 'web' | 'gens') => { setMode(m); ls.set('ft-tree-view', m); };
+  const toggle = (
+    <div className="seg" role="tablist" aria-label="Tree view">
+      <button role="tab" aria-selected={mode === 'web'} className={mode === 'web' ? 'on' : ''} onClick={() => pick('web')}>Web</button>
+      <button role="tab" aria-selected={mode === 'gens'} className={mode === 'gens' ? 'on' : ''} onClick={() => pick('gens')}>Generations</button>
+    </div>
+  );
+  return (
+    <>
+      <div className="tree-head">{toggle}<a className="btn small primary" href="#/add">+ Add a relative</a></div>
+      {mode === 'gens' ? <Generations /> : (
+        <section className="card">
+          <h2>The whole {theFamily(familyName).replace(/^the /, '')} web</h2>
+          <p className="muted small">
+            Everyone, across all families: {tree.people.length} people, {tree.families.length} {tree.families.length === 1 ? 'family' : 'families'}.
+            Drag to move, pinch or scroll to zoom, tap a person to open their profile, tap a family to highlight it.
+          </p>
+          {tree.people.length ? <WebView /> : <p className="muted">No one has been added yet.</p>}
         </section>
       )}
     </>

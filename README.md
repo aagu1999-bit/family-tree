@@ -4,6 +4,12 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 
 ## What it does
 
+- **Many families, one shared tree:** create family names (e.g. "The Agu Family", mom's side, in-laws). Each gets its own invite link; everyone lands in the same tree, so people from different families can see and link to each other. A person can belong to several families.
+- **Family web:** the Tree page shows everyone as a web, colored by family, with marriages linking the families. Pan, pinch-zoom, tap a family to highlight it. A "Generations" view lays the same people out top-down.
+- **Extended family on Home:** relatives grouped from closest to furthest (immediate, grandparents, aunts/uncles/nieces/nephews, cousins, in-laws), with names worked out automatically, e.g. "first cousin once removed" or "uncle by marriage".
+- **Add many names at once:** paste a list of names, optionally tag a family and link them all (e.g. "all Grandpa's children"). Relatives then claim their own profile.
+- **Searchable person picker:** type to find anyone when connecting people.
+
 - **Profiles:** name, age, optional birthday (age is then calculated automatically), country and state/region, optional photo, optional short bio
 - **Connections by dropdown:** "Aunt Sarah is my *Parent*". Grandparents and siblings are worked out from parent links, so people only add one or two connections each.
 - **Duplicate detection:** if a relative already added you, the app suggests "That's me" so you claim that profile instead of creating a second one

@@ -23,4 +23,8 @@ export type RelType =
 
 export type Relationship = { id: string; from_id: string; to_id: string; type: RelType };
 
-export type Tree = { people: Person[]; relationships: Relationship[] };
+export type Tree = { people: Person[]; relationships: Relationship[]; families: Family[]; memberships: Membership[] };
+
+export type Family = { id: string; name: string; invite_code: string };
+export type Membership = { person_id: string; family_id: string };
+export type JoinInfo = { tree_name: string; family_id?: string; family_name?: string };
