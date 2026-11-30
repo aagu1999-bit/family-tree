@@ -70,8 +70,23 @@ export default function App() {
       const f = byFam.get(m.family_id)?.f;
       if (f) ofPerson.set(m.person_id, [...(ofPerson.get(m.person_id) ?? []), f]);
     });
+    // children with no family ticked take their parents' families (and so on down)
+    const inherited = new Map<string, typeof fams>();
+    const parentLinks = (tree?.relationships ?? []).filter(r => r.type === 'parent_of');
+    const shown = (id: string) => ofPerson.get(id) ?? inherited.get(id) ?? [];
+    for (let changed = true, rounds = 0; changed && rounds < 30; rounds++) {
+      changed = false;
+      for (const p of tree?.people ?? []) {
+        if (ofPerson.has(p.id)) continue;
+        const fromParents = [...new Map(parentLinks.filter(r => r.to_id === p.id).flatMap(r => shown(r.from_id)).map(f => [f.id, f])).values()];
+        if (fromParents.length && fromParents.length !== (inherited.get(p.id)?.length ?? 0)) { inherited.set(p.id, fromParents); changed = true; }
+      }
+    }
     return {
       familiesOf: (id: string) => ofPerson.get(id) ?? [],
+      shownFamiliesOf: (id: string) => ofPerson.has(id)
+        ? { families: ofPerson.get(id)!, inherited: false }
+        : { families: inherited.get(id) ?? [], inherited: inherited.has(id) },
       familySlot: (id: string) => byFam.get(id)?.slot ?? 0,
     };
   }, [tree]);

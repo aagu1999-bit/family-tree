@@ -4,7 +4,7 @@ export const NODE_W = 108;
 export const GAP = 18;
 export const ROW_H = 168;
 export const AVATAR = 56;
-const S = NODE_W + GAP;
+export const S = NODE_W + GAP;
 
 export type Branch = {
   ids: string[];
@@ -82,11 +82,25 @@ export function layoutBranch(ids: string[], allRels: Relationship[]): Branch {
     row.forEach((id, i) => x.set(id, placed[i] + shift));
   };
 
-  const keepCouplesTogether = (row: string[]) => {
+  // Put partners side by side. Either partner can move, so try both and keep the order
+  // with fewer "out of place" pairs (each partner stays on the side of their own family).
+  const keepCouplesTogether = (row: string[], desired: Map<string, number>) => {
+    const inversions = (order: string[]) => {
+      let n = 0;
+      for (let a = 0; a < order.length; a++) for (let b = a + 1; b < order.length; b++) {
+        const da = desired.get(order[a]), db = desired.get(order[b]);
+        if (da !== undefined && db !== undefined && da > db) n++;
+      }
+      return n;
+    };
     for (let i = 0; i < row.length; i++) {
       for (const p of peersOf(row[i]).filter(p => p.spouse)) {
         const j = row.indexOf(p.id);
-        if (j > i + 1) { row.splice(j, 1); row.splice(i + 1, 0, p.id); }
+        if (j <= i + 1) continue;
+        const pullRight = row.filter((_, k) => k !== j); pullRight.splice(i + 1, 0, row[j]); // partner moves next to row[i]
+        const pushLeft = row.filter((_, k) => k !== i); pushLeft.splice(j - 1, 0, row[i]);  // row[i] moves next to partner
+        const best = inversions(pushLeft) < inversions(pullRight) ? pushLeft : pullRight;
+        row.splice(0, row.length, ...best);
       }
     }
   };
@@ -104,7 +118,7 @@ export function layoutBranch(ids: string[], allRels: Relationship[]): Branch {
       if (peer) desired.set(id, desired.get(peer.id)! + (peer.spouse ? 0.5 : 0.75) * S);
     }
     row.sort((a, b) => (desired.get(a) ?? Infinity) - (desired.get(b) ?? Infinity) || rank.get(a)! - rank.get(b)!);
-    keepCouplesTogether(row);
+    keepCouplesTogether(row, desired);
     place(row, desired);
   });
 
@@ -137,4 +151,31 @@ export function layoutBranch(ids: string[], allRels: Relationship[]): Branch {
   order.forEach(id => pos.set(id, { x: x.get(id)! - minX, y: gen.get(id)! * ROW_H, gen: gen.get(id)! }));
   const width = Math.max(...[...pos.values()].map(p => p.x)) + NODE_W;
   return { ids: order, pos, width, height: maxGen * ROW_H + 116 };
+}
+
+/**
+ * The whole family on one canvas, generation by generation: each connected branch
+ * is laid out with layoutBranch (couples side by side, children under their parents),
+ * branches sit next to each other, and unconnected people go in a row underneath.
+ * Returns circle centres.
+ */
+export function layoutAll(people: Person[], rels: Relationship[]) {
+  const { connected, loners } = splitBranches(people, rels);
+  const centres = new Map<string, { x: number; y: number }>();
+  const BRANCH_GAP = 110;
+  let offsetX = 0, maxBottom = 0;
+  for (const ids of connected) {
+    const b = layoutBranch(ids, rels);
+    b.pos.forEach((p, id) => centres.set(id, { x: offsetX + p.x + NODE_W / 2, y: p.y + 36 }));
+    offsetX += b.width + BRANCH_GAP;
+    maxBottom = Math.max(maxBottom, b.height);
+  }
+  const totalWidth = Math.max(offsetX - BRANCH_GAP, NODE_W * 6);
+  const perRow = Math.max(1, Math.floor(totalWidth / S));
+  const lonerTop = connected.length ? maxBottom + 90 : 0;
+  loners.forEach((id, i) => centres.set(id, {
+    x: (i % perRow) * S + NODE_W / 2,
+    y: lonerTop + Math.floor(i / perRow) * ROW_H + 36,
+  }));
+  return { centres, lonerTop: loners.length && connected.length ? lonerTop - 40 : null, hasLoners: loners.length > 0 };
 }

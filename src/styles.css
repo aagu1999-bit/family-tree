@@ -255,7 +255,7 @@ legend { font-weight: 600; padding: 0 6px; }
   background: var(--bg); touch-action: none; cursor: grab; user-select: none;
 }
 .web-svg:active { cursor: grabbing; }
-.wl { stroke: var(--line-strong); stroke-width: 2; }
+.wl { fill: none; stroke: var(--line-strong); stroke-width: 2; }
 .wl.couple { stroke: var(--accent); stroke-width: 3; }
 .wl.other { stroke: var(--muted); stroke-dasharray: 2 5; stroke-linecap: round; }
 .wl.dim { opacity: .12; }
@@ -274,3 +274,38 @@ legend { font-weight: 600; padding: 0 6px; }
   .web .fam-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   .web .fam-chip { flex: none; }
 }
+
+/* quick add + modal */
+.quick-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .45); display: grid; place-items: center; padding: 16px;
+  overflow-y: auto;
+}
+.modal { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-shadow: 0 16px 48px rgb(0 0 0 / .3); }
+.modal h3 { margin: 0; }
+
+/* web: menu, info, lines, rings */
+.web-menu {
+  position: absolute; z-index: 6; width: 220px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .2); padding: 8px; display: grid; gap: 6px;
+}
+.web-menu-title { font-weight: 700; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-menu button {
+  font: inherit; font-size: .9rem; padding: 9px 10px; min-height: 40px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); cursor: pointer; text-align: center;
+}
+.web-menu > button { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.web-menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.web-info {
+  position: absolute; z-index: 5; left: 8px; top: 8px; right: 150px; display: flex; gap: 8px; align-items: center; justify-content: space-between;
+  background: var(--card); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; font-size: .9rem; box-shadow: 0 4px 14px rgb(0 0 0 / .12);
+}
+.wl-hit { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; }
+.wl.hl { stroke: #e0a526; stroke-width: 4; opacity: 1; }
+.wn-ring.inherited { stroke-dasharray: 6 4; }
+.wn-you { font-size: 10px; font-weight: 700; fill: var(--accent); text-transform: uppercase; letter-spacing: .08em; pointer-events: none; }
+.wn.open .wn-halo { stroke: var(--ink); }
+.web-section { font-size: 13px; font-weight: 600; fill: var(--muted); }
+.lg-ring { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--fam-1); }
+.lg-ring.me { border-color: var(--accent); }
+.lg-ring.dashed { border-style: dashed; }

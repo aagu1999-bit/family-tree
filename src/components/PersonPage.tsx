@@ -5,6 +5,7 @@ import { go, useApp } from '../store';
 import Avatar from './Avatar';
 import FamilyView from './FamilyView';
 import { PersonSelect, RelSelect } from './RelationPicker';
+import QuickAdd, { type QuickKind } from './QuickAdd';
 
 export default function PersonPage({ id }: { id: string }) {
   const { code, tree, byId, meId, setMe, refresh, kin, familiesOf, familySlot } = useApp();
@@ -15,6 +16,7 @@ export default function PersonPage({ id }: { id: string }) {
   const [rel, setRel] = useState<RelOption | ''>('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [adding, setAdding] = useState<QuickKind | null>(null);
 
   const rels = tree.relationships.filter(r => r.from_id === id || r.to_id === id);
   const age = displayAge(p);
@@ -80,6 +82,14 @@ export default function PersonPage({ id }: { id: string }) {
 
       <section className="card">
         <h3>Connections</h3>
+        <div className="quick-add">
+          <span className="muted small">Add {isMe ? 'your' : `${first}'s`}:</span>
+          <button className="btn small" onClick={() => setAdding('parent')}>+ Parent</button>
+          <button className="btn small" onClick={() => setAdding('child')}>+ Child</button>
+          <button className="btn small" onClick={() => setAdding('spouse')}>+ Spouse</button>
+          <button className="btn small" onClick={() => setAdding('sibling')}>+ Sibling</button>
+        </div>
+        {adding && <QuickAdd anchorId={id} kind={adding} onClose={() => setAdding(null)} />}
         {rels.length === 0 && <p className="muted">None yet.</p>}
         <ul className="list">
           {rels.map(r => {
@@ -101,7 +111,7 @@ export default function PersonPage({ id }: { id: string }) {
           <button className="btn small primary" disabled={busy}>Connect</button>
         </form>
         {err && <p className="error">{err}</p>}
-        <p className="hint">Someone missing? <a href="#/add">Add a relative</a> first.</p>
+        <p className="hint">Or link someone already in the tree with the dropdowns above.</p>
       </section>
 
       <p className="center"><button className="linklike danger" onClick={removePerson}>Delete {p.full_name} from the tree</button></p>

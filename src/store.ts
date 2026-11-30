@@ -21,6 +21,8 @@ export type Ctx = {
   /** What `other` is to `viewer` (e.g. "First cousin"), or null if no link is recorded. */
   kin: (viewer: string, other: string) => Kin | null;
   familiesOf: (personId: string) => Family[];
+  /** Ticked families, or, if none, the families inherited from their parents (recursively). */
+  shownFamiliesOf: (personId: string) => { families: Family[]; inherited: boolean };
   /** Colour slot 1–8 by creation order; 0 (neutral) past eight. */
   familySlot: (familyId: string) => number;
 };
