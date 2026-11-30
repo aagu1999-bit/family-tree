@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { api } from '../api';
-import { displayAge, otherEnd, roleOfOther, toEdge, type RelOption } from '../relationships';
+import { displayAge, otherEnd, roleOfOther } from '../relationships';
 import { go, useApp, callName } from '../store';
 import Avatar from './Avatar';
 import FamilyView from './FamilyView';
-import { PersonSelect, RelSelect } from './RelationPicker';
 import QuickAdd, { type QuickKind } from './QuickAdd';
 import ConnectBuilder from './ConnectBuilder';
 import MergeDialog from './MergeDialog';
@@ -14,10 +13,6 @@ export default function PersonPage({ id }: { id: string }) {
   const p = byId.get(id)!;
   const isMe = id === meId;
   const first = callName(p.full_name);
-  const [other, setOther] = useState('');
-  const [rel, setRel] = useState<RelOption | ''>('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<QuickKind | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [merging, setMerging] = useState<'placeholder' | 'admin' | null>(null);
@@ -25,19 +20,6 @@ export default function PersonPage({ id }: { id: string }) {
   const rels = tree.relationships.filter(r => r.from_id === id || r.to_id === id);
   const age = displayAge(p);
   const where = [p.region, p.country].filter(Boolean).join(', ');
-
-  async function addLink(e: React.FormEvent) {
-    e.preventDefault();
-    if (!other || !rel) return setErr('Choose a person and a relationship.');
-    setBusy(true); setErr(null);
-    try {
-      const edge = toEdge(id, other, rel);
-      await api.addRelationship(code, edge.from, edge.to, edge.type);
-      await refresh();
-      setOther(''); setRel('');
-    } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
-  }
 
   async function removeLink(relId: string) {
     if (!confirm('Remove this connection?')) return;
@@ -96,17 +78,6 @@ export default function PersonPage({ id }: { id: string }) {
 
       <section className="card">
         <h3>Connections</h3>
-        <div className="quick-add">
-          <span className="muted small">Add {isMe ? 'your' : `${first}'s`}:</span>
-          <button className="btn small" onClick={() => setAdding('parent')}>+ Parent</button>
-          <button className="btn small" onClick={() => setAdding('child')}>+ Child</button>
-          <button className="btn small" onClick={() => setAdding('spouse')}>+ Spouse</button>
-          <button className="btn small" onClick={() => setAdding('sibling')}>+ Sibling</button>
-        </div>
-        <button className="btn small connect-btn" onClick={() => setConnecting(true)}>🧩 Connect {isMe ? 'me' : first} to a cousin or relative…</button>
-        {adding && <QuickAdd anchorId={id} kind={adding} onClose={() => setAdding(null)} />}
-        {connecting && <ConnectBuilder initialA={id} onClose={() => setConnecting(false)} />}
-        {merging && <MergeDialog personId={id} mode={merging} onClose={() => setMerging(null)} />}
         {rels.length === 0 && <p className="muted">None yet.</p>}
         <ul className="list">
           {rels.map(r => {
@@ -121,14 +92,21 @@ export default function PersonPage({ id }: { id: string }) {
             );
           })}
         </ul>
-        <form className="link-row add-link" onSubmit={addLink}>
-          <PersonSelect value={other} onChange={setOther} people={tree.people} exclude={id} />
-          <span className="link-word">is {isMe ? 'my' : `${first}'s`}</span>
-          <RelSelect value={rel} onChange={setRel} />
-          <button className="btn small primary" disabled={busy}>Connect</button>
-        </form>
-        {err && <p className="error">{err}</p>}
-        <p className="hint">Or link someone already in the tree with the dropdowns above.</p>
+        <div className="add-area">
+          <div className="quick-add">
+            <span className="muted small">Add {isMe ? 'your' : `${first}'s`}:</span>
+            <button className="btn small" onClick={() => setAdding('parent')}>+ Parent</button>
+            <button className="btn small" onClick={() => setAdding('child')}>+ Child</button>
+            <button className="btn small" onClick={() => setAdding('spouse')}>+ Spouse</button>
+            <button className="btn small" onClick={() => setAdding('sibling')}>+ Sibling</button>
+          </div>
+          <p className="hint">Each one lets you add a new person or pick someone already in the tree.</p>
+          <button className="btn small connect-btn" onClick={() => setConnecting(true)}>🧩 Cousin, aunt/uncle or further? Connect {isMe ? 'me' : first}…</button>
+          <p className="hint">Pick the relative and how you're related (e.g. second cousins); the shared ancestors are added for you.</p>
+        </div>
+        {adding && <QuickAdd anchorId={id} kind={adding} onClose={() => setAdding(null)} />}
+        {connecting && <ConnectBuilder initialA={id} onClose={() => setConnecting(false)} />}
+        {merging && <MergeDialog personId={id} mode={merging} onClose={() => setMerging(null)} />}
       </section>
 
       <p className="center">

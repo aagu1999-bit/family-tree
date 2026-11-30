@@ -47,7 +47,12 @@ export function RelSelect({ value, onChange }: { value: string; onChange: (v: Re
   return (
     <select value={value} onChange={e => onChange(e.target.value as RelOption | '')} aria-label="Relationship">
       <option value="">relationship…</option>
-      {REL_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      <optgroup label="Close family">
+        {REL_OPTIONS.slice(0, 4).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </optgroup>
+      <optgroup label="Not sure of the exact link? (solve it later)">
+        {REL_OPTIONS.slice(4).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </optgroup>
     </select>
   );
 }

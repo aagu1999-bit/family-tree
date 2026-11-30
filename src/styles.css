@@ -349,3 +349,6 @@ legend { font-weight: 600; padding: 0 6px; }
 .ph-banner { border: 1px dashed var(--line-strong); }
 .connect-btn { margin-top: 10px; }
 .muted-tag { color: var(--muted); font-style: italic; font-weight: 500; margin-left: 6px; }
+
+.add-area { margin-top: 16px; }
+.add-area .quick-add { margin-bottom: 0; }
