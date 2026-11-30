@@ -282,7 +282,7 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
                   className={`wn${inFocus(p.id) ? '' : ' dim'}${p.id === meId ? ' me' : ''}${p.id === find ? ' hl' : ''}${p.id === menu ? ' open' : ''}${p.deceased ? ' deceased' : ''}${p.placeholder ? ' ph' : ''}`}>
                   <title>{p.placeholder ? `${p.full_name}: not named yet. Tap to name them.` : `${p.full_name}${families.length ? ` · ${families.map(f => f.name).join(', ')}${inherited ? ' (from parents)' : ''}` : ''}`}</title>
                   {(p.id === meId || p.id === find || p.id === menu) && <circle r={R + 7} className="wn-halo" />}
-                  <circle r={R} className={`wn-ring${inherited ? ' inherited' : ''}`} data-slot={slot} />
+                  <circle r={R} className="wn-ring" data-slot={slot} />
                   {p.photo_url
                     ? <image href={p.photo_url} x={-(R - 3)} y={-(R - 3)} width={(R - 3) * 2} height={(R - 3) * 2} clipPath="url(#node-clip)" preserveAspectRatio="xMidYMid slice" />
                     : <text className="wn-initials" textAnchor="middle" dy="0.35em">{initials}</text>}
@@ -333,8 +333,8 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
         <span><i className="lg couple" /> couple</span>
         <span><i className="lg other" /> parents not added yet</span>
         <span><i className="lg-q">?</i> related, link not known yet (tap)</span>
+        <span><i className="lg-ring" /> ring colour = family (taken from parents if not ticked)</span>
         <span><i className="lg-ring me" /> you</span>
-        <span><i className="lg-ring dashed" /> dashed ring = family from parents</span>
         <span><i className="lg-ring ph" /> not named yet</span>
       </div>
       <p className="hint">Tap a person to add relatives or connect them to a cousin. Tap a dashed “?” circle to name a placeholder.</p>
