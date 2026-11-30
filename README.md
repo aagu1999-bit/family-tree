@@ -4,7 +4,7 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 
 ## What it does
 
-- **Many families, one shared tree:** create family names (e.g. "The Agu Family", mom's side, in-laws). Each gets its own invite link; everyone lands in the same tree, so people from different families can see and link to each other. A person can belong to several families.
+- **Many families, one shared tree:** family names (e.g. "The Agu Family", mom's side, in-laws) all live in one tree, so people from different families can see and link to each other. A person can belong to several families.
 - **Family web:** the Tree page shows everyone as a web, colored by family, with marriages linking the families. Pan, pinch-zoom, tap a family to highlight it. A "Generations" view lays the same people out top-down.
 - **Extended family on Home:** relatives grouped from closest to furthest (immediate, grandparents, aunts/uncles/nieces/nephews, cousins, in-laws), with names worked out automatically, e.g. "first cousin once removed" or "uncle by marriage".
 - **Add many names at once:** paste a list of names, optionally tag a family and link them all (e.g. "all Grandpa's children"). Relatives then claim their own profile.
@@ -19,17 +19,20 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 - **Relatives who can't sign up themselves:** add grandparents who have passed or young children on their behalf
 - **People directory** with search and a country filter
 
-## Privacy model
+## Access, families and the admin
 
-There are no accounts. Everyone with the **family code** can view and edit the tree. The database tables are locked, and every read and write goes through functions that check the code. Without the code, the site shows nothing. Photo URLs are public but unguessable. To change the code later, edit `family_code` in the `settings` table in Supabase (Table Editor). Old links stop working.
+- **One family password** opens the tree. The invite link on the home page has it built in (`?code=...`), so relatives just tap the link. Capital letters don't matter.
+- **Which family are you from?** After getting in, each person picks their family from the list, or types their last name to add a new one (e.g. "okeke" becomes "The Okeke Family"). There are no per-family codes.
+- **Admin:** the first person to open **Admin** (link at the bottom of every page) sets the admin PIN. The admin can delete people, rename, merge or delete family names, and change the family password. Five wrong PINs lock admin actions for 10 minutes. The PIN is stored hashed.
+- The database tables are locked, and every read and write goes through functions that check the password. Photo URLs are public but unguessable.
 
 ## Setup (about 10 minutes)
 
 1. **Supabase** (free): create a project at supabase.com. Open **SQL Editor**, paste in all of `supabase/schema.sql`, then click **Run**.
 2. **Keys:** in Supabase, open Project Settings → API and copy the Project URL and the `anon` public key.
 3. **Deploy on Vercel:** import this GitHub repo and add the environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Leave the other settings at their defaults (Vite is detected automatically).
-4. **Open the app.** The first visit asks you to name the tree and choose the family code.
-5. **Share** the invite link from the home page (`https://your-site/?code=YOUR-FAMILY-CODE`) with the family.
+4. **Open the app.** The first visit asks you to name the tree and choose the family password. Then open **Admin** and set your admin PIN.
+5. **Share** the invite link from the home page (`https://your-site/?code=YOUR-PASSWORD`) with the family.
 
 ## Running on Replit
 

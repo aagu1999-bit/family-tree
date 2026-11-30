@@ -8,7 +8,7 @@ import { PersonSelect, RelSelect } from './RelationPicker';
 import QuickAdd, { type QuickKind } from './QuickAdd';
 
 export default function PersonPage({ id }: { id: string }) {
-  const { code, tree, byId, meId, setMe, refresh, kin, familiesOf, familySlot } = useApp();
+  const { code, tree, byId, meId, setMe, refresh, kin, familiesOf, familySlot, adminPin } = useApp();
   const p = byId.get(id)!;
   const isMe = id === meId;
   const first = p.full_name.split(' ')[0];
@@ -43,7 +43,8 @@ export default function PersonPage({ id }: { id: string }) {
 
   async function removePerson() {
     if (!confirm(`Delete ${p.full_name} from the tree? This removes their profile and all their connections for everyone.`)) return;
-    await api.deletePerson(code, id);
+    try { await api.adminDeletePerson(code, adminPin!, id); }
+    catch (e) { alert((e as Error).message); return; }
     if (isMe) setMe(null);
     await refresh();
     go('/');
@@ -114,7 +115,11 @@ export default function PersonPage({ id }: { id: string }) {
         <p className="hint">Or link someone already in the tree with the dropdowns above.</p>
       </section>
 
-      <p className="center"><button className="linklike danger" onClick={removePerson}>Delete {p.full_name} from the tree</button></p>
+      <p className="center">
+        {adminPin
+          ? <button className="linklike danger" onClick={removePerson}>Delete {p.full_name} from the tree</button>
+          : <span className="muted small">Added by mistake or a duplicate? Ask the family admin to delete it. <a href="#/admin">Admin</a></span>}
+      </p>
     </>
   );
 }

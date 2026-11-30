@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { AppCtx, go, ls } from './store';
+import { AppCtx, go, ls, session } from './store';
+import FamilyPick from './components/FamilyPick';
+import Admin from './components/Admin';
 import { buildKinship } from './kinship';
 import type { Tree } from './types';
 import JoinScreen from './components/JoinScreen';
@@ -34,17 +36,28 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [meId, setMeId] = useState<string | null>(() => ls.get('ft-me'));
   const [joinedFamilyId, setJoinedFamilyId] = useState<string | null>(() => ls.get('ft-family'));
+  // '' = not asked yet on this device, 'skip' = skipped, otherwise a family id
+  const [familyChoice, setFamilyChoice] = useState<string>(() => ls.get('ft-family-choice') ?? '');
+  const [adminPin, setAdminPinState] = useState<string | null>(() => session.get('ft-admin-pin'));
+  const setAdminPin = useCallback((pin: string | null) => {
+    setAdminPinState(pin);
+    pin ? session.set('ft-admin-pin', pin) : session.del('ft-admin-pin');
+  }, []);
+  const pickFamily = useCallback((choice: string) => {
+    setFamilyChoice(choice); ls.set('ft-family-choice', choice);
+    const id = choice === 'skip' ? null : choice;
+    setJoinedFamilyId(id); id ? ls.set('ft-family', id) : ls.del('ft-family');
+  }, []);
   const route = useHash();
 
   const join = useCallback(async (c: string) => {
     setError(null);
     try {
       const info = await api.join(c);
-      if (!info) { setError("That family code didn't work. Check the link you were sent."); setCode(null); ls.del('ft-code'); return; }
+      if (!info) { setError("That password didn't work. Check the link you were sent, or ask a relative for the family password."); setCode(null); ls.del('ft-code'); return; }
       ls.set('ft-code', c);
       setCode(c);
       setFamilyName(info.tree_name);
-      if (info.family_id) { setJoinedFamilyId(info.family_id); ls.set('ft-family', info.family_id); }
       setTree(await api.load(c));
       // tidy the code out of the address bar once remembered
       if (window.location.search) history.replaceState(null, '', window.location.pathname + window.location.hash);
@@ -96,6 +109,16 @@ export default function App() {
   }
 
   const me = meId && byId.has(meId) ? meId : null;
+  const ctxValue = {
+    code, familyName, tree, byId, meId: me, setMe, refresh, kin, adminPin, setAdminPin,
+    joinedFamilyId: joinedFamilyId && tree.families.some(f => f.id === joinedFamilyId) ? joinedFamilyId : null,
+    chooseFamily: () => pickFamily(''), ...familyHelpers,
+  };
+
+  // First visit on this device: "Which family are you from?" (people already linked to a profile skip it)
+  if (!familyChoice && !me) {
+    return <AppCtx.Provider value={ctxValue}><FamilyPick onDone={pickFamily} /></AppCtx.Provider>;
+  }
   const [, section, id] = route.split('?')[0].split('/');
 
   let page;
@@ -107,11 +130,11 @@ export default function App() {
   else if (section === 'tree') page = <WholeTree />;
   else if (section === 'families') page = <Families />;
   else if (section === 'bulk') page = <BulkAdd />;
+  else if (section === 'admin') page = <Admin />;
   else page = <Home />;
 
   return (
-    <AppCtx.Provider value={{ code, familyName, tree, byId, meId: me, setMe, refresh, kin,
-      joinedFamilyId: joinedFamilyId && tree.families.some(f => f.id === joinedFamilyId) ? joinedFamilyId : null, ...familyHelpers }}>
+    <AppCtx.Provider value={ctxValue}>
       <header className="topbar">
         <a className="brand" href="#/">🌳 {familyName}</a>
         <nav>
@@ -127,7 +150,8 @@ export default function App() {
       )}
       <main>{page}</main>
       <footer className="foot">
-        <button className="linklike" onClick={() => { ls.del('ft-code'); ls.del('ft-family'); setJoinedFamilyId(null); setMe(null); setFamilyName(null); setCode(null); go('/'); }}>
+        <a href="#/admin" className="foot-link">{adminPin ? '🔓 Admin' : 'Admin'}</a>
+        <button className="linklike" onClick={() => { ls.del('ft-code'); ls.del('ft-family'); ls.del('ft-family-choice'); setFamilyChoice(''); setJoinedFamilyId(null); setAdminPin(null); setMe(null); setFamilyName(null); setCode(null); go('/'); }}>
           Leave this tree on this device
         </button>
       </footer>

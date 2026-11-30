@@ -309,3 +309,19 @@ legend { font-weight: 600; padding: 0 6px; }
 .lg-ring { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--fam-1); }
 .lg-ring.me { border-color: var(--accent); }
 .lg-ring.dashed { border-style: dashed; }
+
+/* family pick + admin */
+.pick-card { width: min(460px, 100%); }
+.pick-list { display: grid; gap: 8px; margin: 8px 0 12px; text-align: left; max-height: 50vh; overflow-y: auto; }
+.pick-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; min-height: 52px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; text-align: left;
+}
+.pick-item:hover { border-color: var(--accent); }
+.pick-name { font-weight: 600; flex: 1; }
+.pick-form { display: grid; gap: 10px; text-align: left; }
+.skip { margin-top: 8px; }
+.foot { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; align-items: center; }
+.foot-link { color: var(--muted); }
+.btn.danger { color: var(--danger); border-color: var(--danger); }
+.small-select { width: auto; min-height: 36px; padding: 4px 8px; font-size: .9rem; }

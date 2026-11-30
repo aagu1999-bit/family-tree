@@ -40,7 +40,7 @@ export default function JoinScreen({ loading, error, onJoin }: { loading: boolea
   }
 
   const codeInput = (
-    <input value={code} onChange={e => setCode(e.target.value)} placeholder="Family code" aria-label="Family code"
+    <input value={code} onChange={e => setCode(e.target.value)} placeholder="Family password" aria-label="Family password"
       autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} autoFocus={mode === 'join'} />
   );
 
@@ -60,22 +60,22 @@ export default function JoinScreen({ loading, error, onJoin }: { loading: boolea
             <label className="field">Family name
               <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. The Johnson Family" autoFocus />
             </label>
-            <label className="field">Family code
+            <label className="field">Family password
               {codeInput}
             </label>
-            <p className="hint">At least 6 characters and hard to guess (not just your last name), e.g. <i>johnson-reunion-2026</i>. Capital letters don't matter.</p>
+            <p className="hint">Everyone in the family will use this to get in. At least 6 characters; capital letters don't matter.</p>
             {err && <p className="error">{err}</p>}
             <button className="btn primary wide" disabled={busy}>{busy ? 'Creating…' : 'Create family tree'}</button>
           </form>
         ) : (
           <form onSubmit={e => { e.preventDefault(); if (code.trim()) onJoin(code.trim()); }}>
             <h1>Family Tree</h1>
-            <p className="muted">Enter the family code from the link you were sent.</p>
+            <p className="muted">Enter the family password. (If you were sent a link, it fills this in for you.)</p>
             {codeInput}
             {error && <p className="error">{error}</p>}
             <button className="btn primary wide" type="submit">Join</button>
             {setupIssue && <p className="notice small">⚠️ Setting this up? {setupIssue}</p>}
-            {api.demo && <p className="hint">Demo mode: use the code <b>demo</b></p>}
+            {api.demo && <p className="hint">Demo mode: the password is <b>demo</b></p>}
           </form>
         )}
       </div>

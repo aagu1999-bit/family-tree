@@ -11,7 +11,6 @@ export interface Api {
   join(code: string): Promise<JoinInfo | null>;
   load(code: string): Promise<Tree>;
   savePerson(code: string, p: PersonInput): Promise<string>;
-  deletePerson(code: string, id: string): Promise<void>;
   addRelationship(code: string, from: string, to: string, type: RelType): Promise<void>;
   addRelationships(code: string, edges: Edge[]): Promise<void>;
   deleteRelationship(code: string, id: string): Promise<void>;
@@ -19,6 +18,22 @@ export interface Api {
   setPersonFamilies(code: string, personId: string, familyIds: string[]): Promise<void>;
   bulkAdd(code: string, names: string[], familyIds: string[]): Promise<string[]>;
   uploadPhoto(img: Blob): Promise<string>;
+  adminStatus(code: string): Promise<'set' | 'unset'>;
+  /** Throws a friendly error for a wrong PIN or lock-out. */
+  adminCheck(code: string, pin: string): Promise<void>;
+  adminSetPin(code: string, oldPin: string | null, newPin: string): Promise<void>;
+  adminSetPassword(code: string, pin: string, newPassword: string): Promise<void>;
+  adminDeletePerson(code: string, pin: string, id: string): Promise<void>;
+  adminRenameFamily(code: string, pin: string, familyId: string, name: string): Promise<void>;
+  adminDeleteFamily(code: string, pin: string, familyId: string): Promise<void>;
+  adminMergeFamilies(code: string, pin: string, fromId: string, intoId: string): Promise<void>;
+}
+
+/** Admin functions answer 'ok' | 'wrong' | 'locked' | 'unset' instead of erroring. */
+function adminResult(r: string) {
+  if (r === 'ok') return;
+  throw new Error(r === 'wrong' ? 'Wrong admin PIN.' : r === 'locked' ? 'Too many wrong PINs. Admin actions are locked for 10 minutes.'
+    : r === 'unset' ? 'No admin PIN has been set yet. Set one on the Admin page.' : r);
 }
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -57,7 +72,6 @@ function supabaseApi(): Api {
       return { people, relationships, families, memberships };
     },
     savePerson: (code, p) => rpc<string>('ft_save_person', { p_code: code, p }),
-    deletePerson: (code, id) => rpc('ft_delete_person', { p_code: code, p_id: id }),
     addRelationship: (code, from, to, type) =>
       rpc('ft_add_relationship', { p_code: code, p_from: from, p_to: to, p_type: type }),
     addRelationships: (code, edges) => (edges.length ? rpc('ft_add_relationships', { p_code: code, p_edges: edges }) : Promise.resolve()),
@@ -66,6 +80,14 @@ function supabaseApi(): Api {
     setPersonFamilies: (code, personId, familyIds) =>
       rpc('ft_set_person_families', { p_code: code, p_person: personId, p_family_ids: familyIds }),
     bulkAdd: (code, names, familyIds) => rpc<string[]>('ft_bulk_add_people', { p_code: code, p_names: names, p_family_ids: familyIds }),
+    adminStatus: code => rpc<'set' | 'unset'>('ft_admin_status', { p_code: code }),
+    adminCheck: async (code, pin) => adminResult(await rpc<string>('ft_admin_check', { p_code: code, p_pin: pin })),
+    adminSetPin: async (code, oldPin, newPin) => adminResult(await rpc<string>('ft_admin_set_pin', { p_code: code, p_old: oldPin, p_new: newPin })),
+    adminSetPassword: async (code, pin, pw) => adminResult(await rpc<string>('ft_admin_set_password', { p_code: code, p_pin: pin, p_new: pw })),
+    adminDeletePerson: async (code, pin, id) => adminResult(await rpc<string>('ft_admin_delete_person', { p_code: code, p_pin: pin, p_id: id })),
+    adminRenameFamily: async (code, pin, fid, name) => adminResult(await rpc<string>('ft_admin_rename_family', { p_code: code, p_pin: pin, p_family: fid, p_name: name })),
+    adminDeleteFamily: async (code, pin, fid) => adminResult(await rpc<string>('ft_admin_delete_family', { p_code: code, p_pin: pin, p_family: fid })),
+    adminMergeFamilies: async (code, pin, from, into) => adminResult(await rpc<string>('ft_admin_merge_families', { p_code: code, p_pin: pin, p_from: from, p_into: into })),
     async uploadPhoto(img) {
       const path = `${crypto.randomUUID()}.jpg`;
       const { error } = await sb.storage.from('photos').upload(path, img, { contentType: 'image/jpeg' });
@@ -77,7 +99,12 @@ function supabaseApi(): Api {
 
 /** Browser-only stand-in used when Supabase isn't configured. Data stays on this device. */
 function demoApi(): Api {
-  const KEY = 'ft-demo-tree-v2';
+  const KEY = 'ft-demo-tree-v2', PIN = 'ft-demo-admin-pin', PW = 'ft-demo-password';
+  const store = {
+    get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  };
+  const demoPassword = () => store.get(PW) ?? 'demo';
   const read = (): Tree => {
     try {
       const raw = localStorage.getItem(KEY);
@@ -101,12 +128,7 @@ function demoApi(): Api {
     demo: true,
     setupStatus: async () => 'ready',
     setup: async () => {},
-    async join(code) {
-      const c = code.trim().toLowerCase();
-      if (c === 'demo') return { tree_name: 'Demo Family' };
-      const f = read().families.find(x => x.invite_code === c);
-      return f ? { tree_name: 'Demo Family', family_id: f.id, family_name: f.name } : null;
-    },
+    join: async code => (code.trim().toLowerCase() === demoPassword() ? { tree_name: 'Demo Family' } : null),
     load: async () => read(),
     async savePerson(_c, p) {
       const t = read();
@@ -116,13 +138,6 @@ function demoApi(): Api {
       t.people.sort((a, b) => a.full_name.localeCompare(b.full_name));
       write(t);
       return id;
-    },
-    async deletePerson(_c, id) {
-      const t = read();
-      t.people = t.people.filter(p => p.id !== id);
-      t.relationships = t.relationships.filter(r => r.from_id !== id && r.to_id !== id);
-      t.memberships = t.memberships.filter(m => m.person_id !== id);
-      write(t);
     },
     async addRelationship(_c, from, to, type) { const t = read(); addEdge(t, { from, to, type }); write(t); },
     async addRelationships(_c, edges) { const t = read(); edges.forEach(e => addEdge(t, e)); write(t); },
@@ -155,6 +170,43 @@ function demoApi(): Api {
       added.forEach(p => familyIds.forEach(family_id => t.memberships.push({ person_id: p.id, family_id })));
       write(t);
       return added.map(p => p.id);
+    },
+    adminStatus: async () => (store.get(PIN) ? 'set' : 'unset'),
+    adminCheck: async (_c, pin) => adminResult(store.get(PIN) ? (store.get(PIN) === pin.trim() ? 'ok' : 'wrong') : 'unset'),
+    async adminSetPin(_c, oldPin, newPin) {
+      if (newPin.trim().length < 4) throw new Error('The admin PIN needs at least 4 characters');
+      if (store.get(PIN) && store.get(PIN) !== (oldPin ?? '').trim()) adminResult('wrong');
+      store.set(PIN, newPin.trim());
+    },
+    async adminSetPassword(_c, pin, pw) {
+      adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
+      if (pw.trim().length < 4) throw new Error('The family password needs at least 4 characters');
+      store.set(PW, pw.trim().toLowerCase());
+    },
+    async adminDeletePerson(_c, pin, id) {
+      adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
+      const t = read();
+      t.people = t.people.filter(p => p.id !== id);
+      t.relationships = t.relationships.filter(r => r.from_id !== id && r.to_id !== id);
+      t.memberships = t.memberships.filter(m => m.person_id !== id);
+      write(t);
+    },
+    async adminRenameFamily(_c, pin, fid, name) {
+      adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
+      const t = read(); t.families = t.families.map(f => (f.id === fid ? { ...f, name: name.trim() } : f)); write(t);
+    },
+    async adminDeleteFamily(_c, pin, fid) {
+      adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
+      const t = read(); t.families = t.families.filter(f => f.id !== fid); t.memberships = t.memberships.filter(m => m.family_id !== fid); write(t);
+    },
+    async adminMergeFamilies(_c, pin, from, into) {
+      adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
+      const t = read();
+      const moved = t.memberships.filter(m => m.family_id === from).map(m => ({ ...m, family_id: into }));
+      t.memberships = [...t.memberships.filter(m => m.family_id !== from), ...moved]
+        .filter((m, i, all) => all.findIndex(x => x.person_id === m.person_id && x.family_id === m.family_id) === i);
+      t.families = t.families.filter(f => f.id !== from);
+      write(t);
     },
     uploadPhoto: img =>
       new Promise(res => {

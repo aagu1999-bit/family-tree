@@ -11,6 +11,12 @@ create table if not exists public.settings (
   family_code text not null
 );
 
+-- Admin PIN (salted SHA-256) and a simple lock-out after repeated wrong guesses.
+alter table public.settings add column if not exists admin_pin_hash text;
+alter table public.settings add column if not exists admin_pin_salt text;
+alter table public.settings add column if not exists admin_fails int not null default 0;
+alter table public.settings add column if not exists admin_locked_until timestamptz;
+
 create table if not exists public.people (
   id uuid primary key default gen_random_uuid(),
   full_name text not null check (length(trim(full_name)) > 0),
@@ -65,31 +71,22 @@ alter table public.person_families enable row level security;
 create or replace function public._ft_check(p_code text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  -- the main code, or any family's invite code, opens the (shared) tree
-  if not exists (select 1 from settings where lower(family_code) = lower(trim(p_code)))
-     and not exists (select 1 from families where lower(invite_code) = lower(trim(p_code))) then
+  -- the family password opens the (shared) tree
+  if not exists (select 1 from settings where lower(family_code) = lower(trim(p_code))) then
     raise exception 'Invalid family code' using errcode = '28000';
   end if;
 end $$;
 
 create or replace function public.ft_check_code(p_code text) returns text
 language sql security definer set search_path = public as $$
-  select family_name from settings
-  where lower(family_code) = lower(trim(p_code))
-     or exists (select 1 from families where lower(invite_code) = lower(trim(p_code)));
+  select family_name from settings where lower(family_code) = lower(trim(p_code));
 $$;
 
 -- Like ft_check_code, but also says which family's invite link was used (if any).
 create or replace function public.ft_join(p_code text) returns json
 language sql security definer set search_path = public as $$
-  select case
-    when exists (select 1 from settings where lower(family_code) = lower(trim(p_code)))
-      then json_build_object('tree_name', (select family_name from settings limit 1))
-    when exists (select 1 from families where lower(invite_code) = lower(trim(p_code)))
-      then (select json_build_object('tree_name', (select family_name from settings limit 1),
-                                     'family_id', f.id, 'family_name', f.name)
-            from families f where lower(f.invite_code) = lower(trim(p_code)) limit 1)
-  end;
+  select json_build_object('tree_name', family_name) from settings
+  where lower(family_code) = lower(trim(p_code));
 $$;
 
 create or replace function public.ft_list_people(p_code text) returns setof public.people
@@ -134,11 +131,11 @@ begin
   return v_id;
 end $$;
 
+-- Old entry point kept so older app versions get a clear message instead of an error.
 create or replace function public.ft_delete_person(p_code text, p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  perform _ft_check(p_code);
-  delete from people where id = p_id;
+  raise exception 'Only the family admin can delete people';
 end $$;
 
 create or replace function public.ft_add_relationship(p_code text, p_from uuid, p_to uuid, p_type text)
@@ -253,8 +250,119 @@ begin
   on conflict (id) do update set family_name = excluded.family_name, family_code = excluded.family_code;
 end $$;
 
+-- ---------- Admin ----------
+create or replace function public._ft_hash(p_salt text, p_pin text) returns text
+language sql immutable as $$ select encode(sha256(convert_to(p_salt || ':' || trim(p_pin), 'UTF8')), 'hex') $$;
+
+-- Checks the admin PIN WITHOUT raising (raising would undo the wrong-guess counter).
+-- Returns 'ok', 'wrong', 'locked' or 'unset'. Five wrong tries lock admin actions for 10 minutes.
+create or replace function public._ft_admin(p_code text, p_pin text) returns text
+language plpgsql security definer set search_path = public as $$
+declare s settings%rowtype;
+begin
+  perform _ft_check(p_code);
+  select * into s from settings limit 1;
+  if s.admin_pin_hash is null then return 'unset'; end if;
+  if s.admin_locked_until is not null and s.admin_locked_until > now() then return 'locked'; end if;
+  if _ft_hash(s.admin_pin_salt, coalesce(p_pin, '')) <> s.admin_pin_hash then
+    update settings set admin_fails = admin_fails + 1,
+      admin_locked_until = case when admin_fails + 1 >= 5 then now() + interval '10 minutes' else null end;
+    return 'wrong';
+  end if;
+  update settings set admin_fails = 0, admin_locked_until = null;
+  return 'ok';
+end $$;
+
+create or replace function public.ft_admin_status(p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _ft_check(p_code);
+  return case when (select admin_pin_hash from settings limit 1) is null then 'unset' else 'set' end;
+end $$;
+
+create or replace function public.ft_admin_check(p_code text, p_pin text) returns text
+language sql security definer set search_path = public as $$ select _ft_admin(p_code, p_pin) $$;
+
+-- First time: anyone with the family password can set the PIN. After that the old PIN is needed.
+create or replace function public.ft_admin_set_pin(p_code text, p_old text, p_new text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v_salt text := substr(md5(gen_random_uuid()::text), 1, 16); v text;
+begin
+  perform _ft_check(p_code);
+  if length(trim(coalesce(p_new, ''))) < 4 then raise exception 'The admin PIN needs at least 4 characters'; end if;
+  if (select admin_pin_hash from settings limit 1) is not null then
+    v := _ft_admin(p_code, p_old);
+    if v <> 'ok' then return v; end if;
+  end if;
+  update settings set admin_pin_salt = v_salt, admin_pin_hash = _ft_hash(v_salt, p_new), admin_fails = 0, admin_locked_until = null;
+  return 'ok';
+end $$;
+
+create or replace function public.ft_admin_set_password(p_code text, p_pin text, p_new text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text := _ft_admin(p_code, p_pin);
+begin
+  if v <> 'ok' then return v; end if;
+  if length(trim(coalesce(p_new, ''))) < 4 then raise exception 'The family password needs at least 4 characters'; end if;
+  update settings set family_code = trim(p_new);
+  return 'ok';
+end $$;
+
+create or replace function public.ft_admin_delete_person(p_code text, p_pin text, p_id uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text := _ft_admin(p_code, p_pin);
+begin
+  if v <> 'ok' then return v; end if;
+  delete from people where id = p_id;
+  return 'ok';
+end $$;
+
+create or replace function public.ft_admin_rename_family(p_code text, p_pin text, p_family uuid, p_name text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text := _ft_admin(p_code, p_pin);
+begin
+  if v <> 'ok' then return v; end if;
+  if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'Please enter a family name'; end if;
+  update families set name = trim(p_name) where id = p_family;
+  return 'ok';
+end $$;
+
+-- Deletes the family name only; the people stay in the tree.
+create or replace function public.ft_admin_delete_family(p_code text, p_pin text, p_family uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text := _ft_admin(p_code, p_pin);
+begin
+  if v <> 'ok' then return v; end if;
+  delete from families where id = p_family;
+  return 'ok';
+end $$;
+
+-- Move everyone from one family into another (fixes duplicates like "Agu" and "The Agu Family").
+create or replace function public.ft_admin_merge_families(p_code text, p_pin text, p_from uuid, p_into uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text := _ft_admin(p_code, p_pin);
+begin
+  if v <> 'ok' then return v; end if;
+  if p_from <> p_into then
+    insert into person_families (person_id, family_id)
+    select person_id, p_into from person_families where family_id = p_from on conflict do nothing;
+    delete from families where id = p_from;
+  end if;
+  return 'ok';
+end $$;
+
 revoke all on function public._ft_check(text) from public, anon, authenticated;
+revoke all on function public._ft_admin(text, text) from public, anon, authenticated;
+revoke all on function public._ft_hash(text, text) from public, anon, authenticated;
 grant execute on function
+  public.ft_admin_status(text),
+  public.ft_admin_check(text, text),
+  public.ft_admin_set_pin(text, text, text),
+  public.ft_admin_set_password(text, text, text),
+  public.ft_admin_delete_person(text, text, uuid),
+  public.ft_admin_rename_family(text, text, uuid, text),
+  public.ft_admin_delete_family(text, text, uuid),
+  public.ft_admin_merge_families(text, text, uuid, uuid),
   public.ft_join(text),
   public.ft_list_families(text),
   public.ft_list_person_families(text),

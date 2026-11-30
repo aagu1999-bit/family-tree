@@ -16,8 +16,12 @@ export type Ctx = {
   meId: string | null;
   setMe: (id: string | null) => void;
   refresh: () => Promise<void>;
-  /** Family whose invite link this device joined with (pre-selected when adding yourself). */
+  /** Family chosen on this device's "Which family are you from?" screen (pre-ticked when adding yourself). */
   joinedFamilyId: string | null;
+  chooseFamily: () => void;
+  /** Admin PIN once unlocked on this device (kept only for this browser tab). */
+  adminPin: string | null;
+  setAdminPin: (pin: string | null) => void;
   /** What `other` is to `viewer` (e.g. "First cousin"), or null if no link is recorded. */
   kin: (viewer: string, other: string) => Kin | null;
   familiesOf: (personId: string) => Family[];
@@ -34,3 +38,18 @@ export const go = (path: string) => { window.location.hash = path; };
 
 /** "the Johnson Family" — avoids "the The Johnson Family" when the name already starts with "The". */
 export const theFamily = (name: string) => (/^the\s/i.test(name) ? name.replace(/^the/i, 'the') : `the ${name}`);
+
+export const session = {
+  get: (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { sessionStorage.setItem(k, v); } catch { /* ignore */ } },
+  del: (k: string) => { try { sessionStorage.removeItem(k); } catch { /* ignore */ } },
+};
+
+/** "okeke" -> "The Okeke Family"; names that already say "family" are kept as typed. */
+export const familyNameFrom = (typed: string) => {
+  const t = typed.trim().replace(/\s+/g, ' ');
+  if (!t) return '';
+  if (/family/i.test(t)) return t;
+  const cap = t.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  return `The ${cap} Family`;
+};
