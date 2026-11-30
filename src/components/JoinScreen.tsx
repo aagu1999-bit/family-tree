@@ -9,12 +9,19 @@ export default function JoinScreen({ loading, error, onJoin }: { loading: boolea
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [setupIssue, setSetupIssue] = useState<string | null>(null);
 
   useEffect(() => {
     if (api.demo) return;
     api.setupStatus()
       .then(s => setMode(s === 'new' ? 'create' : 'join'))
-      .catch(() => setMode('join')); // older database without the setup function
+      .catch((e: Error) => {
+        // Usually means supabase/schema.sql hasn't been (re)run, so the setup function is missing.
+        setSetupIssue(/could not find the function|does not exist/i.test(e.message)
+          ? "The database needs updating: in Supabase, open SQL Editor, paste in all of supabase/schema.sql and click Run. Then reload this page."
+          : `Couldn't reach the database: ${e.message}`);
+        setMode('join');
+      });
   }, []);
 
   async function create(e: React.FormEvent) {
@@ -67,6 +74,7 @@ export default function JoinScreen({ loading, error, onJoin }: { loading: boolea
             {codeInput}
             {error && <p className="error">{error}</p>}
             <button className="btn primary wide" type="submit">Join</button>
+            {setupIssue && <p className="notice small">⚠️ Setting this up? {setupIssue}</p>}
             {api.demo && <p className="hint">Demo mode: use the code <b>demo</b></p>}
           </form>
         )}
