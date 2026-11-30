@@ -1,0 +1,37 @@
+# Family Tree
+
+A simple, mobile-friendly family tree that relatives fill in themselves. Share one link in the family group chat. Each person adds their own profile and picks their connections to people already in the tree from dropdowns.
+
+## What it does
+
+- **Profiles:** name, age, optional birthday (age is then calculated automatically), country and state/region, optional photo, optional short bio
+- **Connections by dropdown:** "Aunt Sarah is my *Parent*". Grandparents and siblings are worked out from parent links, so people only add one or two connections each.
+- **Duplicate detection:** if a relative already added you, the app suggests "That's me" so you claim that profile instead of creating a second one
+- **Tree view** centered on anyone: grandparents, parents, siblings, spouse, children, grandchildren. Tap a person to move to their branch.
+- **"How are we related?":** pick two people and see the chain that links them
+- **Relatives who can't sign up themselves:** add grandparents who have passed or young children on their behalf
+- **People directory** with search and a country filter
+
+## Privacy model
+
+There are no accounts. Everyone with the **family code** can view and edit the tree. The database tables are locked, and every read and write goes through functions that check the code. Without the code, the site shows nothing. Photo URLs are public but unguessable. Change the code (in the `settings` table) if it leaks.
+
+## Setup (about 10 minutes)
+
+1. **Supabase** (free): create a project at supabase.com. Open **SQL Editor**, paste `supabase/schema.sql`, edit the family name and code at the bottom, then click **Run**.
+2. **Keys:** in Supabase, open Project Settings → API and copy the Project URL and the `anon` public key.
+3. **Deploy on Vercel:** import this GitHub repo and add the environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Leave the other settings at their defaults (Vite is detected automatically).
+4. **Share** `https://your-site.vercel.app/?code=YOUR-FAMILY-CODE` with the family.
+
+## Local development
+
+```bash
+npm install
+npm run dev
+```
+
+Without a `.env` file the app runs in **demo mode**: sample data, saved only in your browser. Use the code `demo`. To use your real database, copy `.env.example` to `.env` and fill in the keys.
+
+## Stack
+
+React + TypeScript + Vite, with Supabase (Postgres + Storage) for the database and photos.

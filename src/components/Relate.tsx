@@ -1,0 +1,40 @@
+import { useState } from 'react';
+import { findPath } from '../relationships';
+import { useApp } from '../store';
+import { PersonSelect } from './RelationPicker';
+import PersonChip from './PersonChip';
+
+export default function Relate() {
+  const { tree, byId, meId } = useApp();
+  const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  const [a, setA] = useState(params.get('a') ?? meId ?? '');
+  const [b, setB] = useState(params.get('b') ?? '');
+  const path = a && b && a !== b ? findPath(a, b, tree.relationships) : null;
+  const name = (id: string) => byId.get(id)?.full_name ?? '?';
+
+  return (
+    <section className="card">
+      <h2>How are we related?</h2>
+      <p className="muted">Pick two people to see the chain of family that links them.</p>
+      <div className="two">
+        <PersonSelect value={a} onChange={setA} people={tree.people} placeholder="First person…" />
+        <PersonSelect value={b} onChange={setB} people={tree.people} placeholder="Second person…" />
+      </div>
+      {a && b && a !== b && (
+        path ? (
+          <ol className="path">
+            <li><PersonChip id={a} /></li>
+            {path.map((s, i) => (
+              <li key={i}>
+                <div className="path-step">↓ {name(s.to)} is {name(s.from)}'s <b>{s.role.toLowerCase()}</b></div>
+                <PersonChip id={s.to} />
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="notice">No link recorded between them yet. Adding parents for each person usually connects the branches.</p>
+        )
+      )}
+    </section>
+  );
+}
