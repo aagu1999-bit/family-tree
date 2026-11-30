@@ -266,10 +266,10 @@ begin
   if s.admin_locked_until is not null and s.admin_locked_until > now() then return 'locked'; end if;
   if _ft_hash(s.admin_pin_salt, coalesce(p_pin, '')) <> s.admin_pin_hash then
     update settings set admin_fails = admin_fails + 1,
-      admin_locked_until = case when admin_fails + 1 >= 5 then now() + interval '10 minutes' else null end;
+      admin_locked_until = case when admin_fails + 1 >= 5 then now() + interval '10 minutes' else null end where id = 1;
     return 'wrong';
   end if;
-  update settings set admin_fails = 0, admin_locked_until = null;
+  update settings set admin_fails = 0, admin_locked_until = null where id = 1;
   return 'ok';
 end $$;
 
@@ -294,7 +294,7 @@ begin
     v := _ft_admin(p_code, p_old);
     if v <> 'ok' then return v; end if;
   end if;
-  update settings set admin_pin_salt = v_salt, admin_pin_hash = _ft_hash(v_salt, p_new), admin_fails = 0, admin_locked_until = null;
+  update settings set admin_pin_salt = v_salt, admin_pin_hash = _ft_hash(v_salt, p_new), admin_fails = 0, admin_locked_until = null where id = 1;
   return 'ok';
 end $$;
 
@@ -304,7 +304,7 @@ declare v text := _ft_admin(p_code, p_pin);
 begin
   if v <> 'ok' then return v; end if;
   if length(trim(coalesce(p_new, ''))) < 4 then raise exception 'The family password needs at least 4 characters'; end if;
-  update settings set family_code = trim(p_new);
+  update settings set family_code = trim(p_new) where id = 1;
   return 'ok';
 end $$;
 
