@@ -26,6 +26,9 @@ export default function FamilyPicker({ value, onChange }: { value: string[]; onC
 
   return (
     <div className="fam-picker">
+      {tree.families.length === 0 && !adding && (
+        <p className="hint">No family names created yet. Add the first one here or on the <a href="#/families">Families</a> page; after that you can just tick them.</p>
+      )}
       <div className="fam-chips">
         {[...tree.families].sort((a, b) => a.name.localeCompare(b.name)).map(f => (
           <button type="button" key={f.id} className={`fam-chip${value.includes(f.id) ? ' on' : ''}`}
