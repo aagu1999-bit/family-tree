@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { findPath } from '../relationships';
-import { useApp } from '../store';
+import { useApp, callName } from '../store';
 import { PersonSelect } from './RelationPicker';
 import PersonChip from './PersonChip';
 
@@ -25,7 +25,7 @@ export default function Relate() {
           {kin(a, b) && (
             <p className="kin-answer">
               <b>{name(b)}</b> is {a === meId ? 'your' : <><b>{name(a)}</b>'s</>} <b>{kin(a, b)!.label.toLowerCase()}</b>.
-              {kin(b, a) && <span className="muted"> ({a === meId ? 'You are' : `${name(a)} is`} {name(b).split(' ')[0]}'s {kin(b, a)!.label.toLowerCase()}.)</span>}
+              {kin(b, a) && <span className="muted"> ({a === meId ? 'You are' : `${name(a)} is`} {callName(name(b))}'s {kin(b, a)!.label.toLowerCase()}.)</span>}
             </p>
           )}
           {path && (

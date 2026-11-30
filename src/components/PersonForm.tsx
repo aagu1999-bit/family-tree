@@ -24,7 +24,7 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
   const isSelf = mode === 'self' || (mode === 'edit' && editId === meId);
 
   const [f, setF] = useState({
-    full_name: existing?.full_name ?? '',
+    full_name: existing?.placeholder ? '' : existing?.full_name ?? '',
     age: existing?.age?.toString() ?? '',
     birthday: existing?.birthday ?? '',
     country: existing?.country ?? '',
@@ -79,6 +79,7 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
         bio: f.bio.trim() || null,
         photo_url,
         deceased: isSelf ? false : f.deceased,
+        placeholder: false,
       };
       const id = await api.savePerson(code, input);
       const before = existing ? familiesOf(existing.id).map(f => f.id).sort().join() : '';
@@ -99,7 +100,7 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
     }
   }
 
-  const title = mode === 'self' ? 'Add yourself' : mode === 'relative' ? 'Add a relative' : `Edit ${existing?.full_name}`;
+  const title = mode === 'self' ? 'Add yourself' : mode === 'relative' ? 'Add a relative' : existing?.placeholder ? 'Name this person' : `Edit ${existing?.full_name}`;
   const shown = preview ?? photoUrl;
 
   return (

@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { displayAge, otherEnd, roleOfOther, toEdge, type RelOption } from '../relationships';
-import { go, useApp } from '../store';
+import { go, useApp, callName } from '../store';
 import Avatar from './Avatar';
 import FamilyView from './FamilyView';
 import { PersonSelect, RelSelect } from './RelationPicker';
 import QuickAdd, { type QuickKind } from './QuickAdd';
+import ConnectBuilder from './ConnectBuilder';
+import MergeDialog from './MergeDialog';
 
 export default function PersonPage({ id }: { id: string }) {
   const { code, tree, byId, meId, setMe, refresh, kin, familiesOf, familySlot, adminPin } = useApp();
   const p = byId.get(id)!;
   const isMe = id === meId;
-  const first = p.full_name.split(' ')[0];
+  const first = callName(p.full_name);
   const [other, setOther] = useState('');
   const [rel, setRel] = useState<RelOption | ''>('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<QuickKind | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [merging, setMerging] = useState<'placeholder' | 'admin' | null>(null);
 
   const rels = tree.relationships.filter(r => r.from_id === id || r.to_id === id);
   const age = displayAge(p);
@@ -52,6 +56,15 @@ export default function PersonPage({ id }: { id: string }) {
 
   return (
     <>
+      {p.placeholder && (
+        <section className="card notice ph-banner">
+          <b>This person hasn't been named yet.</b> They were added to connect relatives ({p.full_name}). Know who it is?
+          <div className="actions">
+            <a className="btn small primary" href={`#/edit/${id}`}>Name this person</a>
+            <button className="btn small" onClick={() => setMerging('placeholder')}>It's someone already in the tree</button>
+          </div>
+        </section>
+      )}
       <section className="card profile">
         <Avatar person={p} size={112} />
         <div className="profile-main">
@@ -90,7 +103,10 @@ export default function PersonPage({ id }: { id: string }) {
           <button className="btn small" onClick={() => setAdding('spouse')}>+ Spouse</button>
           <button className="btn small" onClick={() => setAdding('sibling')}>+ Sibling</button>
         </div>
+        <button className="btn small connect-btn" onClick={() => setConnecting(true)}>🧩 Connect {isMe ? 'me' : first} to a cousin or relative…</button>
         {adding && <QuickAdd anchorId={id} kind={adding} onClose={() => setAdding(null)} />}
+        {connecting && <ConnectBuilder initialA={id} onClose={() => setConnecting(false)} />}
+        {merging && <MergeDialog personId={id} mode={merging} onClose={() => setMerging(null)} />}
         {rels.length === 0 && <p className="muted">None yet.</p>}
         <ul className="list">
           {rels.map(r => {
@@ -117,7 +133,7 @@ export default function PersonPage({ id }: { id: string }) {
 
       <p className="center">
         {adminPin
-          ? <button className="linklike danger" onClick={removePerson}>Delete {p.full_name} from the tree</button>
+          ? <><button className="linklike" onClick={() => setMerging('admin')}>Merge a duplicate into {first}</button> · <button className="linklike danger" onClick={removePerson}>Delete {p.full_name} from the tree</button></>
           : <span className="muted small">Added by mistake or a duplicate? Ask the family admin to delete it. <a href="#/admin">Admin</a></span>}
       </p>
     </>

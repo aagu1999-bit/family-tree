@@ -31,6 +31,9 @@ create table if not exists public.people (
   updated_at timestamptz not null default now()
 );
 
+-- Placeholders: ancestors added to connect relatives ("not named yet"); anyone can name them.
+alter table public.people add column if not exists placeholder boolean not null default false;
+
 -- Directed edges. Symmetric types (spouse/sibling/cousin) are stored once.
 create table if not exists public.relationships (
   id uuid primary key default gen_random_uuid(),
@@ -109,10 +112,11 @@ declare v_id uuid;
 begin
   perform _ft_check(p_code);
   if p->>'id' is null then
-    insert into people (full_name, age, birthday, country, region, bio, photo_url, deceased)
+    insert into people (full_name, age, birthday, country, region, bio, photo_url, deceased, placeholder)
     values (trim(p->>'full_name'), (p->>'age')::int, nullif(p->>'birthday','')::date,
             nullif(p->>'country',''), nullif(p->>'region',''), nullif(p->>'bio',''),
-            nullif(p->>'photo_url',''), coalesce((p->>'deceased')::boolean, false))
+            nullif(p->>'photo_url',''), coalesce((p->>'deceased')::boolean, false),
+            coalesce((p->>'placeholder')::boolean, false))
     returning id into v_id;
   else
     update people set
@@ -124,6 +128,7 @@ begin
       bio = nullif(p->>'bio',''),
       photo_url = nullif(p->>'photo_url',''),
       deceased = coalesce((p->>'deceased')::boolean, false),
+      placeholder = coalesce((p->>'placeholder')::boolean, false),
       updated_at = now()
     where id = (p->>'id')::uuid
     returning id into v_id;
@@ -351,10 +356,59 @@ begin
   return 'ok';
 end $$;
 
+-- Merge p_remove into p_keep: links and families move over, empty details are filled in,
+-- then p_remove is deleted. Used for duplicates and for "this placeholder is actually X".
+create or replace function public._ft_merge(p_code text, p_keep uuid, p_remove uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare r relationships%rowtype; a uuid; b uuid;
+begin
+  if p_keep = p_remove then return; end if;
+  if not exists (select 1 from people where id = p_keep) or not exists (select 1 from people where id = p_remove) then
+    raise exception 'Person not found';
+  end if;
+  for r in select * from relationships where from_id = p_remove or to_id = p_remove loop
+    a := case when r.from_id = p_remove then p_keep else r.from_id end;
+    b := case when r.to_id = p_remove then p_keep else r.to_id end;
+    if a <> b then perform ft_add_relationship(p_code, a, b, r.type); end if;
+  end loop;
+  insert into person_families (person_id, family_id)
+  select p_keep, family_id from person_families where person_id = p_remove on conflict do nothing;
+  update people k set
+    age = coalesce(k.age, x.age), birthday = coalesce(k.birthday, x.birthday),
+    country = coalesce(k.country, x.country), region = coalesce(k.region, x.region),
+    bio = coalesce(k.bio, x.bio), photo_url = coalesce(k.photo_url, x.photo_url),
+    deceased = k.deceased or x.deceased, placeholder = k.placeholder and x.placeholder, updated_at = now()
+  from people x where k.id = p_keep and x.id = p_remove;
+  delete from people where id = p_remove;
+end $$;
+
+-- Anyone can resolve a placeholder into a real person.
+create or replace function public.ft_merge_placeholder(p_code text, p_placeholder uuid, p_into uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _ft_check(p_code);
+  if not exists (select 1 from people where id = p_placeholder and placeholder) then
+    raise exception 'Only placeholders can be merged this way. Ask the admin to merge two real people.';
+  end if;
+  perform _ft_merge(p_code, p_into, p_placeholder);
+end $$;
+
+create or replace function public.ft_admin_merge_people(p_code text, p_pin text, p_keep uuid, p_remove uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text := _ft_admin(p_code, p_pin);
+begin
+  if v <> 'ok' then return v; end if;
+  perform _ft_merge(p_code, p_keep, p_remove);
+  return 'ok';
+end $$;
+
 revoke all on function public._ft_check(text) from public, anon, authenticated;
 revoke all on function public._ft_admin(text, text) from public, anon, authenticated;
 revoke all on function public._ft_hash(text, text) from public, anon, authenticated;
+revoke all on function public._ft_merge(text, uuid, uuid) from public, anon, authenticated;
 grant execute on function
+  public.ft_merge_placeholder(text, uuid, uuid),
+  public.ft_admin_merge_people(text, text, uuid, uuid),
   public.ft_admin_status(text),
   public.ft_admin_check(text, text),
   public.ft_admin_set_pin(text, text, text),

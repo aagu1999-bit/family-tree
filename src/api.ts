@@ -27,6 +27,10 @@ export interface Api {
   adminRenameFamily(code: string, pin: string, familyId: string, name: string): Promise<void>;
   adminDeleteFamily(code: string, pin: string, familyId: string): Promise<void>;
   adminMergeFamilies(code: string, pin: string, fromId: string, intoId: string): Promise<void>;
+  /** "This placeholder is actually X": anyone can do this. */
+  mergePlaceholder(code: string, placeholderId: string, intoId: string): Promise<void>;
+  /** Merge two real people (duplicates): admin only. `removeId` is folded into `keepId`. */
+  adminMergePeople(code: string, pin: string, keepId: string, removeId: string): Promise<void>;
 }
 
 /** Admin functions answer 'ok' | 'wrong' | 'locked' | 'unset' instead of erroring. */
@@ -88,6 +92,8 @@ function supabaseApi(): Api {
     adminRenameFamily: async (code, pin, fid, name) => adminResult(await rpc<string>('ft_admin_rename_family', { p_code: code, p_pin: pin, p_family: fid, p_name: name })),
     adminDeleteFamily: async (code, pin, fid) => adminResult(await rpc<string>('ft_admin_delete_family', { p_code: code, p_pin: pin, p_family: fid })),
     adminMergeFamilies: async (code, pin, from, into) => adminResult(await rpc<string>('ft_admin_merge_families', { p_code: code, p_pin: pin, p_from: from, p_into: into })),
+    mergePlaceholder: (code, ph, into) => rpc('ft_merge_placeholder', { p_code: code, p_placeholder: ph, p_into: into }),
+    adminMergePeople: async (code, pin, keep, remove) => adminResult(await rpc<string>('ft_admin_merge_people', { p_code: code, p_pin: pin, p_keep: keep, p_remove: remove })),
     async uploadPhoto(img) {
       const path = `${crypto.randomUUID()}.jpg`;
       const { error } = await sb.storage.from('photos').upload(path, img, { contentType: 'image/jpeg' });
@@ -99,7 +105,7 @@ function supabaseApi(): Api {
 
 /** Browser-only stand-in used when Supabase isn't configured. Data stays on this device. */
 function demoApi(): Api {
-  const KEY = 'ft-demo-tree-v2', PIN = 'ft-demo-admin-pin', PW = 'ft-demo-password';
+  const KEY = 'ft-demo-tree-v3', PIN = 'ft-demo-admin-pin', PW = 'ft-demo-password';
   const store = {
     get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -119,6 +125,25 @@ function demoApi(): Api {
     if (['spouse_of', 'sibling_of', 'cousin_of'].includes(type) && from > to) [from, to] = [to, from];
     if (!t.relationships.some(r => r.from_id === from && r.to_id === to && r.type === type))
       t.relationships.push({ id: crypto.randomUUID(), from_id: from, to_id: to, type });
+  };
+  const mergeInto = (keep: string, remove: string) => {
+    if (keep === remove) return;
+    const t = read();
+    const old = t.relationships.filter(r => r.from_id === remove || r.to_id === remove);
+    t.relationships = t.relationships.filter(r => r.from_id !== remove && r.to_id !== remove);
+    old.forEach(r => {
+      const from = r.from_id === remove ? keep : r.from_id, to = r.to_id === remove ? keep : r.to_id;
+      if (from !== to) addEdge(t, { from, to, type: r.type });
+    });
+    const k = t.people.find(p => p.id === keep)!, x = t.people.find(p => p.id === remove)!;
+    Object.assign(k, {
+      age: k.age ?? x.age, birthday: k.birthday ?? x.birthday, country: k.country ?? x.country, region: k.region ?? x.region,
+      bio: k.bio ?? x.bio, photo_url: k.photo_url ?? x.photo_url, deceased: k.deceased || x.deceased, placeholder: !!(k.placeholder && x.placeholder),
+    });
+    t.memberships = t.memberships.map(m => (m.person_id === remove ? { ...m, person_id: keep } : m))
+      .filter((m, i, all) => all.findIndex(y => y.person_id === m.person_id && y.family_id === m.family_id) === i);
+    t.people = t.people.filter(p => p.id !== remove);
+    write(t);
   };
   const blank = (full_name: string): Person => ({
     id: crypto.randomUUID(), full_name, age: null, birthday: null, country: null, region: null,
@@ -208,6 +233,14 @@ function demoApi(): Api {
       t.families = t.families.filter(f => f.id !== from);
       write(t);
     },
+    async mergePlaceholder(_c, ph, into) {
+      if (!read().people.find(p => p.id === ph)?.placeholder) throw new Error('Only placeholders can be merged this way. Ask the admin to merge two real people.');
+      mergeInto(into, ph);
+    },
+    async adminMergePeople(_c, pin, keep, remove) {
+      adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
+      mergeInto(keep, remove);
+    },
     uploadPhoto: img =>
       new Promise(res => {
         const fr = new FileReader();
@@ -238,6 +271,12 @@ function seed(): Tree {
     mk('x2', 'Helen Mills', 77, 'Jamaica', 'Kingston'),
     mk('x3', 'Tom Mills', 50, 'United States', 'Florida', 'Probably related to Grandma Grace? Still figuring it out.'),
     mk('z1', 'Cousin Ray', 40, 'Ghana', 'Accra', 'Not sure where I fit yet!'),
+    // "we know we're cousins, but not how": Anayo & Nnamdi are brothers, Julia & Martin cousins
+    mk('ue', 'Uncle Emeka Durugo', 60, 'Nigeria', 'Enugu'),
+    mk('jd', 'Julia Durugo', 30, 'Nigeria', 'Lagos'),
+    mk('ua', 'Uncle Anayo', 62, 'Nigeria', 'Enugu'),
+    mk('nn', 'Uncle Nnamdi', 58, 'United Kingdom', 'London'),
+    mk('mo', 'Martin Okoro', 33, 'Nigeria', 'Abuja'),
   ];
   const r = (from_id: string, to_id: string, type: RelType): Relationship => ({ id: `${from_id}-${to_id}-${type}`, from_id, to_id, type });
   const families: Family[] = [
@@ -259,6 +298,7 @@ function seed(): Tree {
       // Linda's side: her father and brother, and her brother's daughter
       r('lp', 'p3', 'parent_of'), r('lp', 'ls', 'parent_of'), r('ls', 'lc', 'parent_of'),
       r('x1', 'x2', 'spouse_of'), r('x1', 'x3', 'parent_of'), r('x2', 'x3', 'parent_of'),
+      r('ue', 'jd', 'parent_of'), r('ua', 'mo', 'parent_of'), r('nn', 'ua', 'sibling_of'), r('jd', 'mo', 'cousin_of'),
     ],
     families,
     memberships: [

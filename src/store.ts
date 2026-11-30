@@ -24,6 +24,8 @@ export type Ctx = {
   setAdminPin: (pin: string | null) => void;
   /** What `other` is to `viewer` (e.g. "First cousin"), or null if no link is recorded. */
   kin: (viewer: string, other: string) => Kin | null;
+  /** Like kin, but only relationships proven through recorded parents (shared ancestors). */
+  bloodKin: (viewer: string, other: string) => Kin | null;
   familiesOf: (personId: string) => Family[];
   /** Ticked families, or, if none, the families inherited from their parents (recursively). */
   shownFamiliesOf: (personId: string) => { families: Family[]; inherited: boolean };
@@ -52,4 +54,12 @@ export const familyNameFrom = (typed: string) => {
   if (/family/i.test(t)) return t;
   const cap = t.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   return `The ${cap} Family`;
+};
+
+const TITLES = /^(uncle|aunt|aunty|auntie|cousin|grandpa|grandma|grandmother|grandfather|granny|papa|mama|mum|mom|dad|daddy|mummy|brother|sister|bro|sis|mr|mrs|ms|miss|dr|chief|sir|lady|nna|nne|nnem|nnam|deacon|pastor|rev)\.?$/i;
+/** What you'd call someone in a sentence: "Uncle Anayo" -> "Anayo", "Julia Durugo" -> "Julia". */
+export const callName = (fullName: string) => {
+  const words = fullName.trim().split(/\s+/);
+  while (words.length > 1 && TITLES.test(words[0])) words.shift();
+  return words[0] ?? fullName;
 };

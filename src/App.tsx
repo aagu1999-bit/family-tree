@@ -74,7 +74,8 @@ export default function App() {
     id ? ls.set('ft-me', id) : ls.del('ft-me');
   }, []);
   const byId = useMemo(() => new Map((tree?.people ?? []).map(p => [p.id, p])), [tree]);
-  const kin = useMemo(() => buildKinship(tree?.relationships ?? []).kin, [tree]);
+  const kinship = useMemo(() => buildKinship(tree?.relationships ?? []), [tree]);
+  const kin = kinship.kin, bloodKin = kinship.blood;
   const familyHelpers = useMemo(() => {
     const fams = tree?.families ?? [];
     const byFam = new Map(fams.map((f, i) => [f.id, { f, slot: i < 8 ? i + 1 : 0 }]));
@@ -110,7 +111,7 @@ export default function App() {
 
   const me = meId && byId.has(meId) ? meId : null;
   const ctxValue = {
-    code, familyName, tree, byId, meId: me, setMe, refresh, kin, adminPin, setAdminPin,
+    code, familyName, tree, byId, meId: me, setMe, refresh, kin, bloodKin, adminPin, setAdminPin,
     joinedFamilyId: joinedFamilyId && tree.families.some(f => f.id === joinedFamilyId) ? joinedFamilyId : null,
     chooseFamily: () => pickFamily(''), ...familyHelpers,
   };

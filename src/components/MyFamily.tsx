@@ -12,7 +12,7 @@ export default function MyFamily({ id }: { id: string }) {
   const groups = useMemo(() => {
     const out = new Map<KinGroup, { id: string; label: string }[]>();
     for (const p of tree.people) {
-      if (p.id === id) continue;
+      if (p.id === id || p.placeholder) continue;
       const k = kin(id, p.id);
       if (!k) continue;
       out.set(k.group, [...(out.get(k.group) ?? []), { id: p.id, label: k.label }]);

@@ -148,5 +148,5 @@ export function buildKinship(rels: Relationship[]) {
     return null;
   }
 
-  return { kin };
+  return { kin, blood };
 }

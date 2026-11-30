@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { useApp, go, theFamily } from '../store';
+import { useApp, go, theFamily, callName } from '../store';
+import { unsolvedLinks } from '../connect';
 import MyFamily from './MyFamily';
 import Avatar from './Avatar';
 import InviteBox from './InviteBox';
 
 export default function Home() {
-  const { tree, meId, byId, setMe, familyName } = useApp();
+  const { tree, meId, byId, setMe, familyName, bloodKin } = useApp();
+  const toSolve = unsolvedLinks(tree.relationships, bloodKin).length;
+  const unnamed = tree.people.filter(p => p.placeholder).length;
   const [claiming, setClaiming] = useState(false);
   const [q, setQ] = useState('');
   const me = meId ? byId.get(meId) : null;
@@ -14,12 +17,18 @@ export default function Home() {
     return (
       <>
         <div className="hello">
-          <h2>Hi, {me.full_name.split(' ')[0]} 👋</h2>
+          <h2>Hi, {callName(me.full_name)} 👋</h2>
           <div className="actions">
             <a className="btn primary" href="#/add">+ Add a relative</a>
             <a className="btn" href="#/tree">See the whole tree</a>
           </div>
         </div>
+        {(toSolve > 0 || unnamed > 0) && (
+          <a className="card solve-teaser" href="#/tree">
+            🧩 {toSolve > 0 && <><b>{toSolve}</b> {toSolve === 1 ? 'connection' : 'connections'} to solve</>}{toSolve > 0 && unnamed > 0 && ' · '}
+            {unnamed > 0 && <><b>{unnamed}</b> {unnamed === 1 ? 'ancestor' : 'ancestors'} not named yet</>}. Help fill in the tree →
+          </a>
+        )}
         <MyFamily id={me.id} />
         <p className="muted center">{tree.people.length} people in {theFamily(familyName)} tree · tap anyone to explore their branch</p>
         <InviteBox />

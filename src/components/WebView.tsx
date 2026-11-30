@@ -1,30 +1,79 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { relHelpers, unsolvedLinks, type ConnectKey } from '../connect';
 import { layoutAll } from '../layout';
-import { roleOfOther } from '../relationships';
 import { go, useApp } from '../store';
+import type { Person, Relationship } from '../types';
+import ConnectBuilder from './ConnectBuilder';
+import MergeDialog from './MergeDialog';
 import QuickAdd, { type QuickKind } from './QuickAdd';
 import { PersonSelect } from './RelationPicker';
 
 const R = 24; // circle radius
 type View = { x: number; y: number; k: number };
-type Line = { key: string; d: string; kind: 'family' | 'couple' | 'other'; ids: string[]; text: string; lx?: number; ly?: number };
+type Line = { key: string; d: string; kind: 'family' | 'couple' | 'inferred'; ids: string[]; text: string };
+type Badge = { key: string; x: number; y: number; rel: Relationship; ids: string[] };
+export type Solve = { a: string; b: string; type: ConnectKey; older?: string; relId?: string };
 
 const short = (name: string) => (name.length > 18 ? name.slice(0, 17) + '…' : name);
+const isVirtual = (id: string) => id.startsWith('virtual:');
 
-export default function WebView() {
-  const { tree, byId, meId, shownFamiliesOf, familySlot, familyName } = useApp();
+/** How a recorded-but-unexplained link should open the "how are they related?" tool. */
+export function solveFor(r: Relationship): Solve {
+  if (r.type === 'aunt_uncle_of') return { a: r.from_id, b: r.to_id, type: 'au', older: r.from_id, relId: r.id };
+  if (r.type === 'grandparent_of') return { a: r.from_id, b: r.to_id, type: 'gp', older: r.from_id, relId: r.id };
+  return { a: r.from_id, b: r.to_id, type: 'c1', relId: r.id };
+}
+
+export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
+  const { tree, byId, meId, shownFamiliesOf, familySlot, familyName, bloodKin } = useApp();
   const svgRef = useRef<SVGSVGElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
   const [focusFam, setFocusFam] = useState<string | null>(null);
   const [find, setFind] = useState('');
-  const [menu, setMenu] = useState<string | null>(null);   // person whose action menu is open
-  const [info, setInfo] = useState<string | null>(null);   // sentence for a tapped line
+  const [menu, setMenu] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ id: string; kind: QuickKind } | null>(null);
+  const [connect, setConnect] = useState<Solve | { a: string } | null>(null);
+  const [merging, setMerging] = useState<string | null>(null);
   const [hlEdge, setHlEdge] = useState<string | null>(null);
 
-  const { centres: pos, lonerTop } = useMemo(() => layoutAll(tree.people, tree.relationships), [tree.people, tree.relationships]);
-  const name = (id: string) => byId.get(id)?.full_name ?? '';
+  // ---- what to draw: real people + a stand-in parent for siblings whose parents aren't added yet ----
+  const model = useMemo(() => {
+    const rels = tree.relationships;
+    const { realParents, siblingGroup } = relHelpers(rels);
+    const people: Person[] = [...tree.people];
+    const drawRels: Relationship[] = rels.filter(r => r.type === 'parent_of' || r.type === 'spouse_of');
+    const inferred = new Set<string>();
+    const done = new Set<string>();
+    const virtualFor = new Map<string, string[]>(); // virtual id -> sibling group
+    for (const r of rels.filter(x => x.type === 'sibling_of')) {
+      if (done.has(r.from_id)) continue;
+      const group = siblingGroup(r.from_id);
+      group.forEach(g => done.add(g));
+      const shared = [...new Set(group.flatMap(realParents))];
+      if (shared.length) {
+        // parents known for some of them: draw those parents above the others too
+        group.forEach(m => shared.forEach(p => {
+          if (!realParents(m).includes(p)) { const id = `inf:${p}:${m}`; inferred.add(id); drawRels.push({ id, from_id: p, to_id: m, type: 'parent_of' }); }
+        }));
+      } else {
+        const vid = `virtual:${group.slice().sort()[0]}`;
+        virtualFor.set(vid, group);
+        people.push({ id: vid, full_name: 'Parents not added yet', age: null, birthday: null, country: null, region: null, bio: null, photo_url: null, deceased: false, placeholder: true, created_at: '' });
+        group.forEach(m => { const id = `inf:${vid}:${m}`; inferred.add(id); drawRels.push({ id, from_id: vid, to_id: m, type: 'parent_of' }); });
+      }
+    }
+    // recorded cousins / aunts / grandparents not yet explained by shared ancestors: keep them near
+    // each other in the layout, show a "?" to solve; links already explained by ancestors are hidden.
+    const unsolved = unsolvedLinks(rels, bloodKin);
+    const layoutRels = [...drawRels, ...unsolved];
+    return { people, drawRels, layoutRels, inferred, virtualFor, unsolved };
+  }, [tree.people, tree.relationships, bloodKin]);
+
+  const { centres: pos, lonerTop } = useMemo(() => layoutAll(model.people, model.layoutRels), [model]);
+  const personOf = useCallback((id: string) => byId.get(id) ?? model.people.find(p => p.id === id), [byId, model.people]);
+  const name = (id: string) => personOf(id)?.full_name ?? '';
 
   const bounds = useMemo(() => {
     const ps = [...pos.values()];
@@ -33,48 +82,40 @@ export default function WebView() {
   }, [pos]);
 
   // ---- lines ----
-  const lines = useMemo(() => {
-    const rels = tree.relationships.filter(r => pos.has(r.from_id) && pos.has(r.to_id));
-    const parentsOf = (id: string) => rels.filter(r => r.type === 'parent_of' && r.to_id === id).map(r => r.from_id);
+  const { lines, badges } = useMemo(() => {
+    const rels = model.drawRels.filter(r => pos.has(r.from_id) && pos.has(r.to_id));
+    const parentsOf = (id: string) => rels.filter(r => r.type === 'parent_of' && r.to_id === id);
     const out: Line[] = [];
     for (const r of rels.filter(r => r.type === 'spouse_of')) {
       const [a, b] = [r.from_id, r.to_id].sort((m, n) => pos.get(m)!.x - pos.get(n)!.x);
       const pa = pos.get(a)!, pb = pos.get(b)!;
-      out.push({
-        key: r.id, kind: 'couple', ids: [a, b], text: `${name(a)} and ${name(b)} are married / partners`,
-        d: pa.y === pb.y ? `M${pa.x + R} ${pa.y} H${pb.x - R}` : `M${pa.x} ${pa.y} L${pb.x} ${pb.y}`,
-      });
+      out.push({ key: r.id, kind: 'couple', ids: [a, b], text: `${name(a)} and ${name(b)} are married / partners`,
+        d: pa.y === pb.y ? `M${pa.x + R} ${pa.y} H${pb.x - R}` : `M${pa.x} ${pa.y} L${pb.x} ${pb.y}` });
     }
-    for (const child of tree.people.map(p => p.id)) {
+    for (const child of model.people.map(p => p.id)) {
       const ps = parentsOf(child);
       if (!ps.length) continue;
-      const c = pos.get(child)!, p0 = pos.get(ps[0])!;
-      const sameRow = ps.every(p => pos.get(p)!.y === p0.y);
-      const sx = ps.reduce((s, p) => s + pos.get(p)!.x, 0) / ps.length;
-      const sy = ps.length > 1 && sameRow ? p0.y : p0.y + R;
+      const c = pos.get(child)!, pIds = ps.map(r => r.from_id), p0 = pos.get(pIds[0])!;
+      const sameRow = pIds.every(p => pos.get(p)!.y === p0.y);
+      const sx = pIds.reduce((s, p) => s + pos.get(p)!.x, 0) / pIds.length;
+      const sy = pIds.length > 1 && sameRow ? p0.y : p0.y + R;
       const midY = c.y - R - 22;
+      const allInferred = ps.every(r => model.inferred.has(r.id));
       out.push({
-        key: 'p' + child, kind: 'family', ids: [...ps, child],
-        text: `${name(child)} is the child of ${ps.map(name).join(' & ')}`,
+        key: 'p' + child, kind: allInferred ? 'inferred' : 'family', ids: [...pIds, child],
+        text: pIds.some(isVirtual) ? `${name(child)}'s parents haven't been added yet. Tap the dashed circle to add them.` : `${name(child)} is the child of ${pIds.map(name).join(' & ')}`,
         d: midY > sy ? `M${sx} ${sy} V${midY} H${c.x} V${c.y - R}` : `M${sx} ${sy} L${c.x} ${c.y - R}`,
       });
     }
-    const shareParent = (a: string, b: string) => parentsOf(a).some(p => parentsOf(b).includes(p));
-    for (const r of rels) {
-      if (r.type === 'parent_of' || r.type === 'spouse_of') continue;
-      if (r.type === 'sibling_of' && shareParent(r.from_id, r.to_id)) continue;
+    const bs: Badge[] = model.unsolved.filter(r => pos.has(r.from_id) && pos.has(r.to_id)).map(r => {
       const a = pos.get(r.from_id)!, b = pos.get(r.to_id)!;
-      const text = `${name(r.to_id)} is ${name(r.from_id)}'s ${roleOfOther(r, r.from_id).toLowerCase()}`;
-      const d = a.y === b.y
-        ? `M${a.x} ${a.y - R} C${a.x} ${a.y - R - 46} ${b.x} ${b.y - R - 46} ${b.x} ${b.y - R}`
-        : `M${a.x} ${a.y} C${a.x} ${(a.y + b.y) / 2} ${b.x} ${(a.y + b.y) / 2} ${b.x} ${b.y}`;
-      out.push({ key: r.id, kind: 'other', ids: [r.from_id, r.to_id], text, d });
-    }
-    return out;
+      return { key: r.id, rel: r, ids: [r.from_id, r.to_id], x: (a.x + b.x) / 2, y: a.y === b.y ? a.y : (a.y + b.y) / 2 };
+    });
+    return { lines: out, badges: bs };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tree.relationships, tree.people, pos]);
+  }, [model, pos]);
 
-  // ---- view: fit, start position, find ----
+  // ---- view ----
   const fit = useCallback(() => {
     const el = svgRef.current;
     if (!el) return;
@@ -86,7 +127,6 @@ export default function WebView() {
     const el = svgRef.current, p = pos.get(id);
     if (el && p) setView({ k, x: el.clientWidth / 2 - p.x * k, y: el.clientHeight / 2 - p.y * k });
   }, [pos]);
-
   const started = useRef(false);
   useEffect(() => {
     const el = svgRef.current;
@@ -138,24 +178,26 @@ export default function WebView() {
     moved.current += Math.abs(e.clientX - prev.x) + Math.abs(e.clientY - prev.y);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
+  const solve = (s: Solve) => (onSolve ? onSolve(s) : setConnect(s));
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
-    if (moved.current >= 8) return; // it was a drag
-    // with pointer capture the event target is the svg, so look up what's under the finger
+    if (moved.current >= 8) return;
     const hit = document.elementFromPoint(e.clientX, e.clientY);
     const person = hit?.closest('[data-person]')?.getAttribute('data-person');
+    const unsolved = hit?.closest('[data-unsolved]')?.getAttribute('data-unsolved');
     const edge = hit?.closest('[data-edge]')?.getAttribute('data-edge');
     if (person) { setMenu(m => (m === person ? null : person)); setInfo(null); setHlEdge(null); }
+    else if (unsolved) { const r = model.unsolved.find(x => x.id === unsolved); if (r) solve(solveFor(r)); setMenu(null); }
     else if (edge) { const l = lines.find(x => x.key === edge); setInfo(l?.text ?? null); setHlEdge(edge); setMenu(null); }
     else { setMenu(null); setInfo(null); setHlEdge(null); }
   };
 
-  const inFocus = (id: string) => !focusFam || shownFamiliesOf(id).families.some(f => f.id === focusFam);
+  const inFocus = (id: string) => !focusFam || isVirtual(id) || shownFamiliesOf(id).families.some(f => f.id === focusFam);
   const famCount = (fid: string) => tree.people.filter(p => shownFamiliesOf(p.id).families.some(f => f.id === fid)).length;
-  const noFamily = tree.people.filter(p => !shownFamiliesOf(p.id).families.length).length;
-
-  // screen position of the open menu
+  const noFamily = tree.people.filter(p => !p.placeholder && !shownFamiliesOf(p.id).families.length).length;
   const menuAt = menu && pos.get(menu) ? { left: pos.get(menu)!.x * view.k + view.x, top: (pos.get(menu)!.y + R + 26) * view.k + view.y } : null;
+  const menuPerson = menu ? personOf(menu) : undefined;
+  const group = menu && isVirtual(menu) ? model.virtualFor.get(menu) ?? [] : [];
 
   return (
     <div className="web">
@@ -186,28 +228,36 @@ export default function WebView() {
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => pointers.current.clear()}>
           <defs><clipPath id="node-clip"><circle r={R - 3} /></clipPath></defs>
           <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
-            {lonerTop !== null && (
-              <text x={bounds.minX + 80} y={lonerTop} className="web-section">Not connected yet: tap someone to link them</text>
-            )}
-            {lines.map(l => {
-              const dim = focusFam && !l.ids.every(inFocus);
+            {lonerTop !== null && <text x={bounds.minX + 80} y={lonerTop} className="web-section">Not connected yet: tap someone to link them</text>}
+            {lines.map(l => (
+              <g key={l.key} data-edge={l.key}>
+                <path d={l.d} className={`wl ${l.kind}${focusFam && !l.ids.every(inFocus) ? ' dim' : ''}${hlEdge === l.key ? ' hl' : ''}`} />
+                <path d={l.d} className="wl-hit" />
+              </g>
+            ))}
+            {badges.map(bd => {
+              const a = pos.get(bd.ids[0])!, b = pos.get(bd.ids[1])!;
+              const same = a.y === b.y;
               return (
-                <g key={l.key} data-edge={l.key}>
-                  <path d={l.d} className={`wl ${l.kind}${dim ? ' dim' : ''}${hlEdge === l.key ? ' hl' : ''}`} />
-                  <path d={l.d} className="wl-hit" />
+                <g key={bd.key} data-unsolved={bd.key} className="wq">
+                  <title>{`${name(bd.rel.to_id)} and ${name(bd.rel.from_id)}: related, but the shared ancestor isn't in the tree yet. Tap to solve.`}</title>
+                  <path d={same ? `M${a.x + R} ${a.y} H${b.x - R}` : `M${a.x} ${a.y} L${b.x} ${b.y}`} className="wl unsolved" />
+                  <circle cx={bd.x} cy={bd.y} r={13} className="wq-dot" />
+                  <text x={bd.x} y={bd.y} dy="0.35em" textAnchor="middle" className="wq-text">?</text>
                 </g>
               );
             })}
-            {tree.people.map(p => {
+            {model.people.map(p => {
               const at = pos.get(p.id);
               if (!at) return null;
-              const { families, inherited } = shownFamiliesOf(p.id);
+              const virtual = isVirtual(p.id);
+              const { families, inherited } = virtual ? { families: [], inherited: false } : shownFamiliesOf(p.id);
               const slot = families[0] ? familySlot(families[0].id) : 0;
-              const initials = p.full_name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+              const initials = p.placeholder ? '?' : p.full_name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
               return (
                 <g key={p.id} transform={`translate(${at.x},${at.y})`} data-person={p.id}
-                  className={`wn${inFocus(p.id) ? '' : ' dim'}${p.id === meId ? ' me' : ''}${p.id === find ? ' hl' : ''}${p.id === menu ? ' open' : ''}${p.deceased ? ' deceased' : ''}`}>
-                  <title>{p.full_name}{families.length ? ` · ${families.map(f => f.name).join(', ')}${inherited ? ' (from parents)' : ''}` : ''}</title>
+                  className={`wn${inFocus(p.id) ? '' : ' dim'}${p.id === meId ? ' me' : ''}${p.id === find ? ' hl' : ''}${p.id === menu ? ' open' : ''}${p.deceased ? ' deceased' : ''}${p.placeholder ? ' ph' : ''}`}>
+                  <title>{p.placeholder ? `${p.full_name}: not named yet. Tap to name them.` : `${p.full_name}${families.length ? ` · ${families.map(f => f.name).join(', ')}${inherited ? ' (from parents)' : ''}` : ''}`}</title>
                   {(p.id === meId || p.id === find || p.id === menu) && <circle r={R + 7} className="wn-halo" />}
                   <circle r={R} className={`wn-ring${inherited ? ' inherited' : ''}`} data-slot={slot} />
                   {p.photo_url
@@ -216,23 +266,41 @@ export default function WebView() {
                   {families.length > 1 && <circle r={6} cx={R * 0.72} cy={-R * 0.72} className="wn-multi" data-slot={familySlot(families[1].id)} />}
                   <text className="wn-name" textAnchor="middle" y={R + 17}>{short(p.full_name)}</text>
                   {p.id === meId && <text className="wn-you" textAnchor="middle" y={R + 31}>you</text>}
+                  {p.placeholder && !virtual && <text className="wn-sub" textAnchor="middle" y={R + 31}>not named yet</text>}
                 </g>
               );
             })}
           </g>
         </svg>
 
-        {menu && menuAt && (
-          <div className="web-menu" style={{ left: Math.max(8, Math.min(menuAt.left - 110, (stageRef.current?.clientWidth ?? 300) - 228)), top: menuAt.top }}
-            role="menu" aria-label={`Actions for ${name(menu)}`}>
-            <div className="web-menu-title">{name(menu)}</div>
-            <button role="menuitem" onClick={() => go(`/person/${menu}`)}>View profile</button>
-            <div className="web-menu-grid">
-              <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'parent' })}>+ Parent</button>
-              <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'child' })}>+ Child</button>
-              <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'spouse' })}>+ Spouse</button>
-              <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'sibling' })}>+ Sibling</button>
-            </div>
+        {menu && menuAt && menuPerson && (
+          <div className="web-menu" style={{ left: Math.max(8, Math.min(menuAt.left - 110, (stageRef.current?.clientWidth ?? 300) - 228)), top: menuAt.top }} role="menu">
+            {isVirtual(menu) ? (
+              <>
+                <div className="web-menu-title">Parents of {group.map(id => short(name(id))).join(' & ')}</div>
+                <p className="small muted web-menu-note">They're marked as siblings, but no parent is in the tree yet.</p>
+                <button role="menuitem" onClick={() => setAdding({ id: group[0], kind: 'parent' })}>+ Add their parent</button>
+              </>
+            ) : (
+              <>
+                <div className="web-menu-title">{menuPerson.full_name}</div>
+                {menuPerson.placeholder ? (
+                  <>
+                    <button role="menuitem" onClick={() => go(`/edit/${menu}`)}>Name this person</button>
+                    <button role="menuitem" className="secondary" onClick={() => setMerging(menu)}>It's someone already in the tree</button>
+                  </>
+                ) : (
+                  <button role="menuitem" onClick={() => go(`/person/${menu}`)}>View profile</button>
+                )}
+                <div className="web-menu-grid">
+                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'parent' })}>+ Parent</button>
+                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'child' })}>+ Child</button>
+                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'spouse' })}>+ Spouse</button>
+                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'sibling' })}>+ Sibling</button>
+                </div>
+                <button role="menuitem" className="secondary" onClick={() => setConnect({ a: menu })}>Connect to a cousin or relative…</button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -240,14 +308,23 @@ export default function WebView() {
       <div className="legend">
         <span><i className="lg family" /> parent → child</span>
         <span><i className="lg couple" /> couple</span>
-        <span><i className="lg other" /> other relative (tap a line to see)</span>
+        <span><i className="lg other" /> parents not added yet</span>
+        <span><i className="lg-q">?</i> related, link not known yet (tap)</span>
         <span><i className="lg-ring me" /> you</span>
-        <span><i className="lg-ring" /> ring colour = family</span>
-        <span><i className="lg-ring dashed" /> dashed = family from parents</span>
+        <span><i className="lg-ring dashed" /> dashed ring = family from parents</span>
+        <span><i className="lg-ring ph" /> not named yet</span>
       </div>
-      <p className="hint">Tap a person to add their parent, child, spouse or sibling right here.</p>
+      <p className="hint">Tap a person to add relatives or connect them to a cousin. Tap a dashed “?” circle to name a placeholder.</p>
 
       {adding && <QuickAdd anchorId={adding.id} kind={adding.kind} onClose={() => { setAdding(null); setMenu(null); }} onAdded={id => setFind(id)} />}
+      {connect && (
+        <ConnectBuilder
+          initialA={connect.a} initialB={'b' in connect ? connect.b : ''}
+          initialType={'type' in connect ? connect.type : 'c1'} initialOlder={'older' in connect ? connect.older : undefined}
+          solveRelId={'relId' in connect ? connect.relId : undefined}
+          onClose={() => { setConnect(null); setMenu(null); }} />
+      )}
+      {merging && <MergeDialog personId={merging} mode="placeholder" onClose={() => { setMerging(null); setMenu(null); }} />}
     </div>
   );
 }

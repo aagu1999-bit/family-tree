@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Edge } from '../api';
 import { toEdge } from '../relationships';
-import { useApp } from '../store';
+import { relHelpers } from '../connect';
+import { useApp, callName } from '../store';
 import FamilyPicker from './FamilyPicker';
 import { PersonSelect } from './RelationPicker';
 
@@ -15,7 +16,7 @@ export default function QuickAdd({ anchorId, kind, onClose, onAdded }: {
 }) {
   const { code, tree, byId, refresh } = useApp();
   const anchor = byId.get(anchorId)!;
-  const first = anchor.full_name.split(' ')[0];
+  const first = callName(anchor.full_name);
   const [mode, setMode] = useState<'new' | 'existing'>('new');
   const [name, setName] = useState('');
   const [existing, setExisting] = useState('');
@@ -29,6 +30,10 @@ export default function QuickAdd({ anchorId, kind, onClose, onAdded }: {
   const spouses = useMemo(() => rels.filter(r => r.type === 'spouse_of' && (r.from_id === anchorId || r.to_id === anchorId))
     .map(r => (r.from_id === anchorId ? r.to_id : r.from_id)), [rels, anchorId]);
   const nm = (id: string) => byId.get(id)?.full_name ?? '';
+  const { siblingGroup, realParents } = relHelpers(rels);
+  const groupNoParents = kind === 'parent' && parents.length === 0
+    ? siblingGroup(anchorId).filter(m => m !== anchorId && realParents(m).length === 0) : [];
+  const [alsoSiblings, setAlsoSiblings] = useState<string[]>(groupNoParents);
 
   // sensible extra links, pre-ticked
   const [alsoSpouses, setAlsoSpouses] = useState<string[]>(kind === 'child' && spouses.length === 1 ? spouses : []);
@@ -61,6 +66,7 @@ export default function QuickAdd({ anchorId, kind, onClose, onAdded }: {
       else edges.push(toEdge(anchorId, id, kind)); // "<new> is <anchor>'s <kind>"
       if (kind === 'child') alsoSpouses.forEach(s => edges.push(toEdge(s, id, 'child')));
       if (kind === 'parent' && marryParent && parents[0]) edges.push(toEdge(parents[0], id, 'spouse'));
+      if (kind === 'parent') alsoSiblings.forEach(m => edges.push(toEdge(m, id, 'parent')));
       await api.addRelationships(code, edges);
       await refresh();
       onAdded?.(id);
@@ -111,6 +117,13 @@ export default function QuickAdd({ anchorId, kind, onClose, onAdded }: {
         {kind === 'parent' && parents.length === 1 && (
           <label className="check"><input type="checkbox" checked={marryParent} onChange={e => setMarryParent(e.target.checked)} /> Married / partnered to {nm(parents[0])}</label>
         )}
+        {groupNoParents.map(m => (
+          <label className="check" key={m}>
+            <input type="checkbox" checked={alsoSiblings.includes(m)}
+              onChange={e => setAlsoSiblings(v => (e.target.checked ? [...v, m] : v.filter(x => x !== m)))} />
+            Also {nm(m)}'s parent (they're siblings)
+          </label>
+        ))}
         {kind === 'parent' && parents.length >= 2 && (
           <p className="notice small">{first} already has {parents.length} parents recorded ({parents.map(nm).join(' and ')}).</p>
         )}

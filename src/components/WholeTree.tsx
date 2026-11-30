@@ -3,6 +3,7 @@ import { AVATAR, NODE_W, ROW_H, layoutBranch, splitBranches, type Branch } from 
 import { roleOfOther } from '../relationships';
 import { ls, theFamily, useApp } from '../store';
 import WebView from './WebView';
+import Unsolved from './Unsolved';
 import Avatar from './Avatar';
 import PersonChip from './PersonChip';
 import { PersonSelect } from './RelationPicker';
@@ -190,6 +191,7 @@ export default function WholeTree() {
   return (
     <>
       <div className="tree-head">{toggle}<a className="btn small primary" href="#/add">+ Add a relative</a></div>
+      <Unsolved />
       {mode === 'gens' ? <Generations /> : (
         <section className="card">
           <h2>The whole {theFamily(familyName).replace(/^the /, '')} web</h2>

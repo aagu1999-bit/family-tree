@@ -8,6 +8,8 @@ export type Person = {
   bio: string | null;
   photo_url: string | null;
   deceased: boolean;
+  /** Added to connect relatives; "not named yet". */
+  placeholder?: boolean;
   created_at: string;
 };
 
