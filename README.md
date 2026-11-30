@@ -24,6 +24,14 @@ There are no accounts. Everyone with the **family code** can view and edit the t
 3. **Deploy on Vercel:** import this GitHub repo and add the environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Leave the other settings at their defaults (Vite is detected automatically).
 4. **Share** `https://your-site.vercel.app/?code=YOUR-FAMILY-CODE` with the family.
 
+## Running on Replit
+
+1. Import the GitHub repo into Replit (or pull the latest in Replit's Git pane).
+2. Click **Run**. It installs packages and starts the app in the Webview.
+3. With no keys set it runs in **demo mode**: use the code `demo`.
+4. To use the real database, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under **Tools → Secrets**, then click Run again.
+5. **Deploy → Static** publishes it (build: `npm run build`, folder: `dist`).
+
 ## Local development
 
 ```bash
