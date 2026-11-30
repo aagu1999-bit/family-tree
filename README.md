@@ -15,14 +15,15 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 
 ## Privacy model
 
-There are no accounts. Everyone with the **family code** can view and edit the tree. The database tables are locked, and every read and write goes through functions that check the code. Without the code, the site shows nothing. Photo URLs are public but unguessable. Change the code (in the `settings` table) if it leaks.
+There are no accounts. Everyone with the **family code** can view and edit the tree. The database tables are locked, and every read and write goes through functions that check the code. Without the code, the site shows nothing. Photo URLs are public but unguessable. To change the code later, edit `family_code` in the `settings` table in Supabase (Table Editor). Old links stop working.
 
 ## Setup (about 10 minutes)
 
-1. **Supabase** (free): create a project at supabase.com. Open **SQL Editor**, paste `supabase/schema.sql`, edit the family name and code at the bottom, then click **Run**.
+1. **Supabase** (free): create a project at supabase.com. Open **SQL Editor**, paste in all of `supabase/schema.sql`, then click **Run**.
 2. **Keys:** in Supabase, open Project Settings → API and copy the Project URL and the `anon` public key.
 3. **Deploy on Vercel:** import this GitHub repo and add the environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Leave the other settings at their defaults (Vite is detected automatically).
-4. **Share** `https://your-site.vercel.app/?code=YOUR-FAMILY-CODE` with the family.
+4. **Open the app.** The first visit asks you to name the tree and choose the family code.
+5. **Share** the invite link from the home page (`https://your-site/?code=YOUR-FAMILY-CODE`) with the family.
 
 ## Running on Replit
 

@@ -21,3 +21,6 @@ export const AppCtx = createContext<Ctx>(null as unknown as Ctx);
 export const useApp = () => useContext(AppCtx);
 
 export const go = (path: string) => { window.location.hash = path; };
+
+/** "the Johnson Family" — avoids "the The Johnson Family" when the name already starts with "The". */
+export const theFamily = (name: string) => (/^the\s/i.test(name) ? name.replace(/^the/i, 'the') : `the ${name}`);

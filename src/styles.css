@@ -185,3 +185,9 @@ legend { font-weight: 600; padding: 0 6px; }
 .node-place { font-size: .7rem; color: var(--muted); line-height: 1.1; }
 .loners { justify-content: flex-start; margin-top: 8px; }
 .hl-wrap .chip { outline: 3px solid #e0a526; }
+
+.join-card label.field { display: block; text-align: left; font-weight: 600; font-size: .95rem; }
+.join-card label.field input { margin-top: 4px; }
+.join-card .hint { text-align: left; }
+.invite-row { display: flex; gap: 8px; margin-top: 10px; }
+.invite-row input { flex: 1; min-width: 0; font-size: .9rem; }
