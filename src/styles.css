@@ -357,3 +357,22 @@ legend { font-weight: 600; padding: 0 6px; }
 .fam-inline { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 8px 0; text-align: left; }
 .fam-inline .fam-label { text-align: left; margin-bottom: 6px; }
 .linklike.small { font-size: .85rem; }
+
+/* export */
+.export-wrap { position: absolute; left: 8px; top: 8px; z-index: 4; }
+.export-wrap > .btn { background: var(--card); }
+.export-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; width: 270px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); padding: 6px; display: grid; gap: 4px;
+}
+.export-menu button { display: grid; gap: 2px; text-align: left; padding: 10px; border-radius: 8px; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.export-menu button:hover { background: var(--bg); }
+.export-menu button span { font-size: .8rem; color: var(--muted); }
+.web-info { left: 110px; }
+/* bulk select */
+.dir-head .actions { margin: 0; }
+.bulk-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; padding: 10px; border: 1px solid var(--danger); border-radius: 10px; }
+.dir li.selectable a { cursor: pointer; }
+.dir li.selected a { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.dir .tick { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--line-strong); display: inline-grid; place-items: center; flex: none; font-size: 13px; }
+.dir li.selected .tick { background: var(--danger); border-color: var(--danger); color: #fff; }

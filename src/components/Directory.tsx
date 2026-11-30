@@ -1,10 +1,15 @@
 import { useState } from 'react';
+import { api } from '../api';
+import { exportSpreadsheet } from '../export';
 import { displayAge } from '../relationships';
 import { useApp } from '../store';
 import Avatar from './Avatar';
 
 export default function Directory() {
-  const { tree, meId, kin, shownFamiliesOf, familySlot } = useApp();
+  const { tree, meId, kin, shownFamiliesOf, familySlot, familyName, adminPin, code, refresh, setMe } = useApp();
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [progress, setProgress] = useState<string | null>(null);
   const [fam, setFam] = useState('');
   const [q, setQ] = useState('');
   const [country, setCountry] = useState('');
@@ -17,12 +22,50 @@ export default function Directory() {
     [p.full_name, p.region, p.country].some(s => s?.toLowerCase().includes(needle)),
   );
 
+  const toggle = (id: string) => setPicked(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const stopSelecting = () => { setSelecting(false); setPicked(new Set()); };
+
+  async function deleteSelected() {
+    const ids = [...picked];
+    const names = ids.map(id => tree.people.find(p => p.id === id)?.full_name ?? '?');
+    const preview = names.slice(0, 12).join('\n• ') + (names.length > 12 ? `\n…and ${names.length - 12} more` : '');
+    if (!confirm(`Delete ${ids.length} ${ids.length === 1 ? 'person' : 'people'} from the tree for everyone?\n\n• ${preview}\n\nTheir connections are removed too. This can't be undone.`)) return;
+    let done = 0;
+    try {
+      for (const id of ids) {
+        setProgress(`Deleting ${done + 1} of ${ids.length}…`);
+        await api.adminDeletePerson(code, adminPin!, id);
+        if (id === meId) setMe(null);
+        done++;
+      }
+    } catch (e) {
+      alert(`Stopped after ${done} of ${ids.length}: ${(e as Error).message}`);
+    }
+    await refresh();
+    setProgress(null);
+    stopSelecting();
+  }
+
   return (
     <section className="card">
       <div className="dir-head">
         <h2>Everyone ({tree.people.length})</h2>
-        <a className="btn small primary" href="#/add">+ Add a relative</a>
+        <div className="actions">
+          <button className="btn small" onClick={() => exportSpreadsheet(tree, familyName, shownFamiliesOf, meId, kin)}>⬇ Spreadsheet</button>
+          {adminPin && !selecting && <button className="btn small" onClick={() => setSelecting(true)}>Select…</button>}
+          <a className="btn small primary" href="#/add">+ Add a relative</a>
+        </div>
       </div>
+      {selecting && (
+        <div className="bulk-bar">
+          <b>{picked.size} selected</b>
+          <button className="btn small" onClick={() => setPicked(new Set(list.map(p => p.id)))}>Select all shown ({list.length})</button>
+          <button className="btn small" onClick={() => setPicked(new Set())} disabled={!picked.size}>Clear</button>
+          <button className="btn small danger" disabled={!picked.size || !!progress} onClick={deleteSelected}>{progress ?? `Delete selected (${picked.size})`}</button>
+          <button className="btn small" onClick={stopSelecting}>Done</button>
+          <span className="hint">Tap people to select them. Use the search and filters above to narrow the list first.</span>
+        </div>
+      )}
       <div className="filters">
         <input placeholder="Search name or place" value={q} onChange={e => setQ(e.target.value)} />
         {tree.families.length > 0 && (
@@ -41,8 +84,11 @@ export default function Directory() {
         {list.map(p => {
           const age = displayAge(p);
           return (
-            <li key={p.id}>
-              <a href={`#/person/${p.id}`} className={p.deceased ? 'deceased' : ''}>
+            <li key={p.id} className={selecting ? `selectable${picked.has(p.id) ? ' selected' : ''}` : ''}>
+              <a href={`#/person/${p.id}`} className={p.deceased ? 'deceased' : ''}
+                onClick={e => { if (selecting) { e.preventDefault(); toggle(p.id); } }}
+                aria-pressed={selecting ? picked.has(p.id) : undefined}>
+                {selecting && <span className="tick" aria-hidden>{picked.has(p.id) ? '✓' : ''}</span>}
                 <Avatar person={p} size={48} />
                 <span>
                   <b>{p.full_name}</b>{p.placeholder && <span className="kin-small muted-tag">not named yet</span>}

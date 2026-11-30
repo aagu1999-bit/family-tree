@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { relHelpers, unsolvedLinks, type ConnectKey } from '../connect';
 import { layoutAll } from '../layout';
+import { exportPicture, exportSpreadsheet } from '../export';
 import { go, useApp } from '../store';
 import type { Person, Relationship } from '../types';
 import ConnectBuilder from './ConnectBuilder';
@@ -25,7 +26,9 @@ export function solveFor(r: Relationship): Solve {
 }
 
 export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
-  const { tree, byId, meId, shownFamiliesOf, familySlot, familyName, bloodKin } = useApp();
+  const { tree, byId, meId, shownFamiliesOf, familySlot, familyName, bloodKin, kin } = useApp();
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
@@ -217,6 +220,26 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
       </div>
 
       <div className="web-stage" ref={stageRef}>
+        <div className="export-wrap">
+          <button className="btn small" aria-haspopup="menu" aria-expanded={exportOpen} onClick={() => setExportOpen(o => !o)}>⬇ Export</button>
+          {exportOpen && (
+            <div className="export-menu" role="menu">
+              <button role="menuitem" disabled={!!exporting} onClick={async () => {
+                setExporting('Making the picture…'); setMenu(null);
+                const root = getComputedStyle(document.documentElement);
+                const legend = [...tree.families].sort((a, b) => a.name.localeCompare(b.name))
+                  .map(f => ({ name: f.name, color: root.getPropertyValue(`--fam-${familySlot(f.id)}`).trim() || '#999' }));
+                try { await exportPicture(svgRef.current!, bounds, familyName, legend); }
+                catch (e) { alert((e as Error).message); }
+                setExporting(null); setExportOpen(false);
+              }}><b>Picture (PNG)</b><span>The whole web, to share in the group chat or print</span></button>
+              <button role="menuitem" onClick={() => { exportSpreadsheet(tree, familyName, shownFamiliesOf, meId, kin); setExportOpen(false); }}>
+                <b>Spreadsheet (CSV)</b><span>Everyone with their details and relatives; opens in Excel or Google Sheets</span>
+              </button>
+              {exporting && <p className="hint">{exporting}</p>}
+            </div>
+          )}
+        </div>
         <div className="zoom">
           <button className="icon-btn" onClick={() => { const el = svgRef.current!; zoomAt(el.clientWidth / 2, el.clientHeight / 2, 1 / 1.3); }} aria-label="Zoom out">−</button>
           <button className="icon-btn" onClick={() => { const el = svgRef.current!; zoomAt(el.clientWidth / 2, el.clientHeight / 2, 1.3); }} aria-label="Zoom in">+</button>

@@ -10,6 +10,8 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 - **Add many names at once:** paste a list of names, optionally tag a family and link them all (e.g. "all Grandpa's children"). Relatives then claim their own profile.
 - **Connections to solve:** relatives recorded as "cousins" (or aunt/uncle, grandparent) without a known link show up as a to-do list and a "?" in the tree. **Connect two relatives** asks how they're related (siblings, aunt/uncle, first/second/third cousins, "once removed"…), reuses ancestors already in the tree and adds dashed "not named yet" placeholders for missing generations. Anyone can name a placeholder or say "it's someone already in the tree". Siblings with no parents yet hang from a dashed "Parents not added yet" circle.
 - **Merge duplicates (admin):** fold a duplicate person into another; their links, families and details carry over.
+- **Export:** on the Tree page, **⬇ Export** → a picture (PNG) of the whole web with a family colour key, for the group chat or printing, or a spreadsheet (CSV) of everyone with their details, families, parents, spouse, children, siblings and relation to you. The People page also has a **⬇ Spreadsheet** button.
+- **Bulk delete (admin):** on the People page, an unlocked admin taps **Select…**, picks people (or "Select all shown" after filtering) and deletes them in one go, after a confirmation listing who goes.
 - **Searchable person picker:** type to find anyone when connecting people.
 
 - **Profiles:** name, age, optional birthday (age is then calculated automatically), country and state/region, optional photo, optional short bio
