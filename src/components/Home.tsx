@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useApp, go } from '../store';
+import { useApp, go, theFamily } from '../store';
 import FamilyView from './FamilyView';
 import Avatar from './Avatar';
+import InviteBox from './InviteBox';
 
 export default function Home() {
   const { tree, meId, byId, setMe, familyName } = useApp();
@@ -20,15 +21,17 @@ export default function Home() {
           </div>
         </div>
         <section className="card"><FamilyView id={me.id} /></section>
-        <p className="muted center">{tree.people.length} people in the {familyName} tree · tap anyone to explore their branch</p>
+        <p className="muted center">{tree.people.length} people in {theFamily(familyName)} tree · tap anyone to explore their branch</p>
+        <InviteBox />
       </>
     );
   }
 
   const matches = tree.people.filter(p => p.full_name.toLowerCase().includes(q.toLowerCase()));
   return (
+    <>
     <section className="card welcome">
-      <h2>Welcome to the {familyName} tree</h2>
+      <h2>Welcome to {theFamily(familyName)} tree</h2>
       <p className="muted">
         {tree.people.length
           ? `${tree.people.length} relatives have been added so far. Add yourself, then connect to the people you know.`
@@ -54,5 +57,7 @@ export default function Home() {
         </div>
       )}
     </section>
+    <InviteBox />
+    </>
   );
 }

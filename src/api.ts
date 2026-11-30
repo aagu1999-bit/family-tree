@@ -3,6 +3,8 @@ import type { Person, PersonInput, RelType, Relationship, Tree } from './types';
 
 export interface Api {
   demo: boolean;
+  setupStatus(): Promise<'new' | 'ready'>;
+  setup(familyName: string, code: string): Promise<void>;
   checkCode(code: string): Promise<string | null>;
   load(code: string): Promise<Tree>;
   savePerson(code: string, p: PersonInput): Promise<string>;
@@ -24,6 +26,8 @@ function supabaseApi(): Api {
   };
   return {
     demo: false,
+    setupStatus: () => rpc<'new' | 'ready'>('ft_setup_status', {}),
+    setup: (familyName, code) => rpc('ft_setup', { p_name: familyName, p_code: code }),
     checkCode: code => rpc<string | null>('ft_check_code', { p_code: code }),
     async load(code) {
       const [people, relationships] = await Promise.all([
@@ -61,6 +65,8 @@ function demoApi(): Api {
   };
   return {
     demo: true,
+    setupStatus: async () => 'ready',
+    setup: async () => {},
     checkCode: async code => (code.trim().toLowerCase() === 'demo' ? 'Demo Family' : null),
     load: async () => read(),
     async savePerson(_c, p) {

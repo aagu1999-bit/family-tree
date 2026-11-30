@@ -1,5 +1,6 @@
 -- Family Tree schema. Paste this whole file into Supabase -> SQL Editor -> Run.
--- Afterwards, set your family name and code (see bottom of file).
+-- Then open the app: the first visit asks you to name the tree and choose the family code.
+-- Safe to re-run later (existing people, connections and the family code are kept).
 
 create extension if not exists pgcrypto;
 
@@ -45,14 +46,14 @@ alter table public.relationships enable row level security;
 create or replace function public._ft_check(p_code text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if not exists (select 1 from settings where family_code = p_code) then
+  if not exists (select 1 from settings where lower(family_code) = lower(trim(p_code))) then
     raise exception 'Invalid family code' using errcode = '28000';
   end if;
 end $$;
 
 create or replace function public.ft_check_code(p_code text) returns text
 language sql security definer set search_path = public as $$
-  select family_name from settings where family_code = p_code;
+  select family_name from settings where lower(family_code) = lower(trim(p_code));
 $$;
 
 create or replace function public.ft_list_people(p_code text) returns setof public.people
@@ -125,8 +126,29 @@ begin
   delete from relationships where id = p_id;
 end $$;
 
+create or replace function public.ft_setup_status() returns text
+language sql security definer set search_path = public as $$
+  select case when exists (select 1 from settings where family_code <> 'change-me-to-something-long')
+              then 'ready' else 'new' end;
+$$;
+
+-- One-time: the first person to open the app names the tree and picks the code.
+create or replace function public.ft_setup(p_name text, p_code text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from settings where family_code <> 'change-me-to-something-long') then
+    raise exception 'This family tree has already been set up';
+  end if;
+  if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'Please enter a family name'; end if;
+  if length(trim(coalesce(p_code, ''))) < 6 then raise exception 'The family code needs at least 6 characters'; end if;
+  insert into settings (id, family_name, family_code) values (1, trim(p_name), trim(p_code))
+  on conflict (id) do update set family_name = excluded.family_name, family_code = excluded.family_code;
+end $$;
+
 revoke all on function public._ft_check(text) from public, anon, authenticated;
 grant execute on function
+  public.ft_setup_status(),
+  public.ft_setup(text, text),
   public.ft_check_code(text),
   public.ft_list_people(text),
   public.ft_list_relationships(text),
@@ -144,9 +166,3 @@ on conflict (id) do nothing;
 drop policy if exists "family photo uploads" on storage.objects;
 create policy "family photo uploads" on storage.objects
   for insert to anon, authenticated with check (bucket_id = 'photos');
-
--- >>> EDIT THESE, then run. Pick a code that's hard to guess. <<<
-insert into public.settings (id, family_name, family_code)
-values (1, 'Our Family', 'change-me-to-something-long')
-on conflict (id) do update set family_name = excluded.family_name,
-                               family_code = excluded.family_code;

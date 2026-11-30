@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AVATAR, NODE_W, ROW_H, layoutBranch, splitBranches, type Branch } from '../layout';
 import { roleOfOther } from '../relationships';
-import { useApp } from '../store';
+import { theFamily, useApp } from '../store';
 import Avatar from './Avatar';
 import PersonChip from './PersonChip';
 import { PersonSelect } from './RelationPicker';
@@ -135,7 +135,7 @@ export default function WholeTree() {
     <>
       <section className="card">
         <div className="dir-head">
-          <h2>The whole {familyName} tree</h2>
+          <h2>The whole {theFamily(familyName).replace(/^the /, '')} tree</h2>
           <a className="btn small primary" href="#/add">+ Add a relative</a>
         </div>
         <p className="muted small">

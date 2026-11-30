@@ -1,19 +1,70 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 
+type Mode = 'checking' | 'join' | 'create';
+
 export default function JoinScreen({ loading, error, onJoin }: { loading: boolean; error: string | null; onJoin: (c: string) => void }) {
+  const [mode, setMode] = useState<Mode>(api.demo ? 'join' : 'checking');
   const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (api.demo) return;
+    api.setupStatus()
+      .then(s => setMode(s === 'new' ? 'create' : 'join'))
+      .catch(() => setMode('join')); // older database without the setup function
+  }, []);
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    if (!name.trim()) return setErr('Please enter a family name.');
+    if (code.trim().length < 6) return setErr('The family code needs at least 6 characters.');
+    setBusy(true);
+    try {
+      await api.setup(name.trim(), code.trim());
+      onJoin(code.trim());
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const codeInput = (
+    <input value={code} onChange={e => setCode(e.target.value)} placeholder="Family code" aria-label="Family code"
+      autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} autoFocus={mode === 'join'} />
+  );
+
   return (
     <div className="join">
       <div className="card join-card">
         <div className="join-icon">🌳</div>
-        <h1>Family Tree</h1>
-        {loading ? (
-          <p className="muted">Opening your family tree…</p>
+        {loading || mode === 'checking' ? (
+          <>
+            <h1>Family Tree</h1>
+            <p className="muted">Opening your family tree…</p>
+          </>
+        ) : mode === 'create' ? (
+          <form onSubmit={create}>
+            <h1>Create your family tree</h1>
+            <p className="muted">You're the first one here. Name the tree and choose a family code. Relatives will use the code to get in.</p>
+            <label className="field">Family name
+              <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. The Johnson Family" autoFocus />
+            </label>
+            <label className="field">Family code
+              {codeInput}
+            </label>
+            <p className="hint">At least 6 characters and hard to guess (not just your last name), e.g. <i>johnson-reunion-2026</i>. Capital letters don't matter.</p>
+            {err && <p className="error">{err}</p>}
+            <button className="btn primary wide" disabled={busy}>{busy ? 'Creating…' : 'Create family tree'}</button>
+          </form>
         ) : (
           <form onSubmit={e => { e.preventDefault(); if (code.trim()) onJoin(code.trim()); }}>
+            <h1>Family Tree</h1>
             <p className="muted">Enter the family code from the link you were sent.</p>
-            <input value={code} onChange={e => setCode(e.target.value)} placeholder="Family code" autoFocus aria-label="Family code" />
+            {codeInput}
             {error && <p className="error">{error}</p>}
             <button className="btn primary wide" type="submit">Join</button>
             {api.demo && <p className="hint">Demo mode: use the code <b>demo</b></p>}
