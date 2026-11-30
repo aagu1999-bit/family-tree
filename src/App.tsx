@@ -8,6 +8,7 @@ import PersonPage from './components/PersonPage';
 import PersonForm from './components/PersonForm';
 import Directory from './components/Directory';
 import Relate from './components/Relate';
+import WholeTree from './components/WholeTree';
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash.slice(1) || '/');
@@ -69,6 +70,7 @@ export default function App() {
   else if (section === 'edit' && id && byId.has(id)) page = <PersonForm mode="edit" editId={id} key={route} />;
   else if (section === 'people') page = <Directory />;
   else if (section === 'relate') page = <Relate />;
+  else if (section === 'tree') page = <WholeTree />;
   else page = <Home />;
 
   return (
@@ -76,9 +78,10 @@ export default function App() {
       <header className="topbar">
         <a className="brand" href="#/">🌳 {familyName}</a>
         <nav>
-          <a href="#/" className={!section ? 'on' : ''}>Tree</a>
+          <a href="#/" className={!section ? 'on' : ''}>Home</a>
+          <a href="#/tree" className={section === 'tree' ? 'on' : ''}>Full tree</a>
           <a href="#/people" className={section === 'people' ? 'on' : ''}>People</a>
-          <a href="#/relate" className={section === 'relate' ? 'on' : ''}>How related?</a>
+          <a href="#/relate" className={section === 'relate' ? 'on' : ''}>Related?</a>
         </nav>
       </header>
       {api.demo && (

@@ -114,6 +114,13 @@ function seed(): Tree {
     mk('p2', 'Aunt Sarah', 55, 'United Kingdom', 'London', 'Nurse, mother of two.'),
     mk('c1', 'Chris', 27, 'United States', 'Texas', 'Software developer. Ask me to fix your printer.'),
     mk('c2', 'Maya', 24, 'Canada', 'Ontario', 'Grad student studying public health.'),
+    mk('p3', 'Aunt Linda', 56, 'United States', 'Texas', 'Married to David. Runs a bakery.'),
+    mk('c3', 'Ben', 22, 'United States', 'Texas'),
+    mk('p4', 'Uncle Mark', 57, 'United Kingdom', 'London'),
+    mk('x1', 'Robert Mills', 79, 'Jamaica', 'Kingston'),
+    mk('x2', 'Helen Mills', 77, 'Jamaica', 'Kingston'),
+    mk('x3', 'Tom Mills', 50, 'United States', 'Florida', 'Probably related to Grandma Grace? Still figuring it out.'),
+    mk('z1', 'Cousin Ray', 40, 'Ghana', 'Accra', 'Not sure where I fit yet!'),
   ];
   const r = (from_id: string, to_id: string, type: RelType): Relationship => ({ id: `${from_id}-${to_id}-${type}`, from_id, to_id, type });
   return {
@@ -125,6 +132,9 @@ function seed(): Tree {
       r('p1', 'c1', 'parent_of'),
       r('p2', 'c2', 'parent_of'),
       r('c1', 'c2', 'cousin_of'),
+      r('p1', 'p3', 'spouse_of'), r('p1', 'c3', 'parent_of'), r('p3', 'c3', 'parent_of'),
+      r('p2', 'p4', 'spouse_of'), r('p4', 'c2', 'parent_of'),
+      r('x1', 'x2', 'spouse_of'), r('x1', 'x3', 'parent_of'), r('x2', 'x3', 'parent_of'),
     ],
   };
 }

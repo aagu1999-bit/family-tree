@@ -7,6 +7,7 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 - **Profiles:** name, age, optional birthday (age is then calculated automatically), country and state/region, optional photo, optional short bio
 - **Connections by dropdown:** "Aunt Sarah is my *Parent*". Grandparents and siblings are worked out from parent links, so people only add one or two connections each.
 - **Duplicate detection:** if a relative already added you, the app suggests "That's me" so you claim that profile instead of creating a second one
+- **Full tree:** the whole family laid out by generation, with separate branches and a "Not connected yet" list, so no one gets lost before they're linked. It also has zoom and a "find someone" picker.
 - **Tree view** centered on anyone: grandparents, parents, siblings, spouse, children, grandchildren. Tap a person to move to their branch.
 - **"How are we related?":** pick two people and see the chain that links them
 - **Relatives who can't sign up themselves:** add grandparents who have passed or young children on their behalf

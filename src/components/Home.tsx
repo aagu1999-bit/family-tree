@@ -16,7 +16,7 @@ export default function Home() {
           <h2>Hi, {me.full_name.split(' ')[0]} 👋</h2>
           <div className="actions">
             <a className="btn primary" href="#/add">+ Add a relative</a>
-            <a className="btn" href={`#/person/${me.id}`}>My profile</a>
+            <a className="btn" href="#/tree">See the whole tree</a>
           </div>
         </div>
         <section className="card"><FamilyView id={me.id} /></section>
@@ -36,6 +36,7 @@ export default function Home() {
       </p>
       <div className="actions">
         <button className="btn primary" onClick={() => go('/add/me')}>Add myself</button>
+        {tree.people.length > 0 && <a className="btn" href="#/tree">Browse the whole tree</a>}
         {tree.people.length > 0 && <button className="btn" onClick={() => setClaiming(c => !c)}>A relative already added me</button>}
       </div>
       {claiming && (

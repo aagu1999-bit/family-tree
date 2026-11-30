@@ -1,0 +1,140 @@
+import type { Person, Relationship } from './types';
+
+export const NODE_W = 108;
+export const GAP = 18;
+export const ROW_H = 168;
+export const AVATAR = 56;
+const S = NODE_W + GAP;
+
+export type Branch = {
+  ids: string[];
+  pos: Map<string, { x: number; y: number; gen: number }>;
+  width: number;
+  height: number;
+};
+
+/** Split people into groups that are linked to each other by any relationship. */
+export function splitBranches(people: Person[], rels: Relationship[]) {
+  const parent = new Map(people.map(p => [p.id, p.id]));
+  const find = (x: string): string => {
+    while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x)!)!); x = parent.get(x)!; }
+    return x;
+  };
+  for (const r of rels) if (parent.has(r.from_id) && parent.has(r.to_id)) parent.set(find(r.from_id), find(r.to_id));
+  const groups = new Map<string, string[]>();
+  for (const p of people) {
+    const root = find(p.id);
+    groups.set(root, [...(groups.get(root) ?? []), p.id]);
+  }
+  const all = [...groups.values()].sort((a, b) => b.length - a.length);
+  return { connected: all.filter(g => g.length > 1), loners: all.filter(g => g.length === 1).map(g => g[0]) };
+}
+
+/** Generation offset going from `cur` across `r` (positive = younger). */
+function genDelta(r: Relationship, cur: string) {
+  const d = r.type === 'parent_of' || r.type === 'aunt_uncle_of' ? 1 : r.type === 'grandparent_of' ? 2 : 0;
+  return r.from_id === cur ? d : -d;
+}
+
+export function layoutBranch(ids: string[], allRels: Relationship[]): Branch {
+  const set = new Set(ids);
+  const rels = allRels.filter(r => set.has(r.from_id) && set.has(r.to_id));
+
+  // 1. generations (breadth-first from the first person; first assignment wins)
+  const gen = new Map<string, number>([[ids[0], 0]]);
+  const order: string[] = [ids[0]];
+  for (let i = 0; i < order.length; i++) {
+    const cur = order[i];
+    for (const r of rels) {
+      if (r.from_id !== cur && r.to_id !== cur) continue;
+      const nxt = r.from_id === cur ? r.to_id : r.from_id;
+      if (gen.has(nxt)) continue;
+      gen.set(nxt, gen.get(cur)! + genDelta(r, cur));
+      order.push(nxt);
+    }
+  }
+  const minGen = Math.min(...gen.values());
+  order.forEach(id => gen.set(id, gen.get(id)! - minGen));
+  const maxGen = Math.max(...gen.values());
+  const rank = new Map(order.map((id, i) => [id, i]));
+
+  const parentsOf = (id: string) => rels.filter(r => r.type === 'parent_of' && r.to_id === id).map(r => r.from_id);
+  const childrenOf = (id: string) => rels.filter(r => r.type === 'parent_of' && r.from_id === id).map(r => r.to_id);
+  const peersOf = (id: string) =>
+    rels.filter(r => ['spouse_of', 'sibling_of', 'cousin_of'].includes(r.type) && (r.from_id === id || r.to_id === id))
+      .map(r => ({ id: r.from_id === id ? r.to_id : r.from_id, spouse: r.type === 'spouse_of' }));
+
+  const rows: string[][] = Array.from({ length: maxGen + 1 }, () => []);
+  order.forEach(id => rows[gen.get(id)!].push(id));
+  const x = new Map<string, number>();
+  const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+
+  // place a row in its current order, as close to each person's desired x as spacing allows
+  const place = (row: string[], desired: Map<string, number>) => {
+    let prev = -Infinity;
+    const placed = row.map(id => {
+      const want = desired.get(id) ?? (prev === -Infinity ? 0 : prev + S);
+      prev = Math.max(want, prev + S);
+      return prev;
+    });
+    const offsets = row.flatMap((id, i) => (desired.has(id) ? [desired.get(id)! - placed[i]] : []));
+    const shift = offsets.length ? avg(offsets) : 0;
+    row.forEach((id, i) => x.set(id, placed[i] + shift));
+  };
+
+  const keepCouplesTogether = (row: string[]) => {
+    for (let i = 0; i < row.length; i++) {
+      for (const p of peersOf(row[i]).filter(p => p.spouse)) {
+        const j = row.indexOf(p.id);
+        if (j > i + 1) { row.splice(j, 1); row.splice(i + 1, 0, p.id); }
+      }
+    }
+  };
+
+  // 2. top-down: children under the middle of their parents; in-laws beside their partner
+  rows.forEach(row => {
+    const desired = new Map<string, number>();
+    for (const id of row) {
+      const ps = parentsOf(id).filter(p => x.has(p));
+      if (ps.length) desired.set(id, avg(ps.map(p => x.get(p)!)));
+    }
+    for (const id of row) {
+      if (desired.has(id)) continue;
+      const peer = peersOf(id).find(p => desired.has(p.id));
+      if (peer) desired.set(id, desired.get(peer.id)! + (peer.spouse ? 0.5 : 0.75) * S);
+    }
+    row.sort((a, b) => (desired.get(a) ?? Infinity) - (desired.get(b) ?? Infinity) || rank.get(a)! - rank.get(b)!);
+    keepCouplesTogether(row);
+    place(row, desired);
+  });
+
+  // 3. bottom-up: centre parents over their children, then 4. settle children again
+  for (let g = maxGen - 1; g >= 0; g--) {
+    const desired = new Map<string, number>();
+    for (const id of rows[g]) {
+      const kids = childrenOf(id);
+      if (!kids.length) continue;
+      const centre = avg(kids.map(k => x.get(k)!));
+      const spouse = peersOf(id).find(p => p.spouse && rows[g].includes(p.id));
+      // a couple straddles the centre of their children
+      if (spouse) desired.set(id, centre + (rows[g].indexOf(id) < rows[g].indexOf(spouse.id) ? -S / 2 : S / 2));
+      else desired.set(id, centre);
+    }
+    rows[g].forEach(id => { if (!desired.has(id)) desired.set(id, x.get(id)!); });
+    place(rows[g], desired);
+  }
+  for (let g = 1; g <= maxGen; g++) {
+    const desired = new Map<string, number>();
+    rows[g].forEach(id => {
+      const ps = parentsOf(id).filter(p => x.has(p));
+      desired.set(id, ps.length ? avg(ps.map(p => x.get(p)!)) : x.get(id)!);
+    });
+    place(rows[g], desired);
+  }
+
+  const minX = Math.min(...x.values());
+  const pos = new Map<string, { x: number; y: number; gen: number }>();
+  order.forEach(id => pos.set(id, { x: x.get(id)! - minX, y: gen.get(id)! * ROW_H, gen: gen.get(id)! }));
+  const width = Math.max(...[...pos.values()].map(p => p.x)) + NODE_W;
+  return { ids: order, pos, width, height: maxGen * ROW_H + 116 };
+}
