@@ -65,3 +65,6 @@ export const callName = (fullName: string) => {
   while (words.length > 1 && TITLES.test(words[0])) words.shift();
   return words[0] ?? fullName;
 };
+
+/** "The Umuaka Family" -> "Umuaka" (for headings like "The whole Umuaka family"). */
+export const familyCore = (name: string) => name.trim().replace(/^the\s+/i, '').replace(/\s+family$/i, '') || name;

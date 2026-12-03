@@ -318,6 +318,16 @@ begin
   return 'ok';
 end $$;
 
+create or replace function public.ft_admin_set_tree_name(p_code text, p_pin text, p_name text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text := _ft_admin(p_code, p_pin);
+begin
+  if v <> 'ok' then return v; end if;
+  if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'Please enter a name for the tree'; end if;
+  update settings set family_name = trim(p_name) where id = 1;
+  return 'ok';
+end $$;
+
 create or replace function public.ft_admin_delete_person(p_code text, p_pin text, p_id uuid) returns text
 language plpgsql security definer set search_path = public as $$
 declare v text := _ft_admin(p_code, p_pin);
@@ -418,6 +428,7 @@ grant execute on function
   public.ft_admin_check(text, text),
   public.ft_admin_set_pin(text, text, text),
   public.ft_admin_set_password(text, text, text),
+  public.ft_admin_set_tree_name(text, text, text),
   public.ft_admin_delete_person(text, text, uuid),
   public.ft_admin_rename_family(text, text, uuid, text),
   public.ft_admin_delete_family(text, text, uuid),

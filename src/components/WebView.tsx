@@ -143,6 +143,7 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
   // ---- pan & zoom ----
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(0);
+  const pinching = useRef(false);
   const zoomAt = (cx: number, cy: number, factor: number) =>
     setView(v => {
       const k = Math.min(3, Math.max(0.15, v.k * factor));
@@ -158,7 +159,47 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
       zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+
+    // Two-finger pinch (phones/tablets): zoom around the fingers and move with them.
+    // Handled with touch events so the browser doesn't zoom the whole page instead.
+    let last: { d: number; x: number; y: number } | null = null;
+    const pinchState = (t: TouchList) => {
+      const [a, b] = [t[0], t[1]];
+      return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) { e.preventDefault(); last = pinchState(e.touches); pinching.current = true; moved.current = 99; }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !last) return;
+      e.preventDefault();
+      const now = pinchState(e.touches), r = el.getBoundingClientRect();
+      if (last.d > 0) zoomAt(now.x - r.left, now.y - r.top, now.d / last.d);
+      const dx = now.x - last.x, dy = now.y - last.y;
+      setView(v => ({ ...v, x: v.x + dx, y: v.y + dy }));
+      last = now;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) { last = null; }
+      if (e.touches.length === 0) { pinching.current = false; pointers.current.clear(); }
+    };
+    const stopGesture = (e: Event) => e.preventDefault(); // iOS Safari's own page-zoom gesture
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd);
+    el.addEventListener('touchcancel', onTouchEnd);
+    el.addEventListener('gesturestart', stopGesture);
+    el.addEventListener('gesturechange', stopGesture);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('gesturestart', stopGesture);
+      el.removeEventListener('gesturechange', stopGesture);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const onPointerDown = (e: React.PointerEvent) => {
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -168,6 +209,11 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
   const onPointerMove = (e: React.PointerEvent) => {
     const prev = pointers.current.get(e.pointerId);
     if (!prev) return;
+    // fingers are handled by the touch pinch above; don't zoom twice
+    if (pinching.current || (e.pointerType === 'touch' && pointers.current.size >= 2)) {
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      return;
+    }
     const pts = [...pointers.current.entries()];
     if (pts.length === 2) {
       const other = pts.find(([id]) => id !== e.pointerId)![1];

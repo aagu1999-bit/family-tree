@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AVATAR, NODE_W, ROW_H, layoutBranch, splitBranches, type Branch } from '../layout';
 import { roleOfOther } from '../relationships';
-import { ls, theFamily, useApp } from '../store';
+import { familyCore, ls, useApp } from '../store';
 import WebView from './WebView';
 import Unsolved from './Unsolved';
 import Avatar from './Avatar';
@@ -137,7 +137,7 @@ function Generations() {
     <>
       <section className="card">
         <div className="dir-head">
-          <h2>The whole {theFamily(familyName).replace(/^the /, '')} tree, by generation</h2>
+          <h2>The whole {familyCore(familyName)} family, by generation</h2>
         </div>
         <p className="muted small">
           {tree.people.length} people · {branches.length} {branches.length === 1 ? 'branch' : 'branches'}
@@ -194,7 +194,7 @@ export default function WholeTree() {
       <Unsolved />
       {mode === 'gens' ? <Generations /> : (
         <section className="card">
-          <h2>The whole {theFamily(familyName).replace(/^the /, '')} web</h2>
+          <h2>The whole {familyCore(familyName)} family</h2>
           <p className="muted small">
             Everyone, across all families: {tree.people.length} people, {tree.families.length} {tree.families.length === 1 ? 'family' : 'families'}.
             Drag to move, pinch or scroll to zoom, tap a person to open their profile, tap a family to highlight it.

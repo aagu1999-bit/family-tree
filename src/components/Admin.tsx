@@ -3,7 +3,7 @@ import { api } from '../api';
 import { go, ls, useApp } from '../store';
 
 export default function Admin() {
-  const { code, adminPin, setAdminPin } = useApp();
+  const { code, adminPin, setAdminPin, familyName } = useApp();
   const [status, setStatus] = useState<'loading' | 'set' | 'unset'>('loading');
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
@@ -67,6 +67,18 @@ export default function Admin() {
         <div className="actions"><a className="btn small" href="#/families">Manage families</a><a className="btn small" href="#/people">Find someone to delete</a></div>
         {msg && <p className="notice">{msg}</p>}
       </section>
+
+      <form className="card form" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const nm = String(f.get('treename') ?? '').trim();
+        run(async () => {
+          await api.adminSetTreeName(code, adminPin, nm);
+          setMsg(`Tree renamed to "${nm}". Reloading…`);
+          setTimeout(() => window.location.reload(), 900);
+        }); }}>
+        <h3>Tree name</h3>
+        <p className="muted small">Shown at the top of every page and on exports, e.g. “The Umuaka Family”.</p>
+        <label>Name <input name="treename" defaultValue={familyName} required /></label>
+        <div className="actions"><button className="btn" disabled={busy}>Save name</button></div>
+      </form>
 
       <form className="card form" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const pw = String(f.get('pw') ?? '').trim();
         run(async () => {

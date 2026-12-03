@@ -23,6 +23,7 @@ export interface Api {
   adminCheck(code: string, pin: string): Promise<void>;
   adminSetPin(code: string, oldPin: string | null, newPin: string): Promise<void>;
   adminSetPassword(code: string, pin: string, newPassword: string): Promise<void>;
+  adminSetTreeName(code: string, pin: string, name: string): Promise<void>;
   adminDeletePerson(code: string, pin: string, id: string): Promise<void>;
   adminRenameFamily(code: string, pin: string, familyId: string, name: string): Promise<void>;
   adminDeleteFamily(code: string, pin: string, familyId: string): Promise<void>;
@@ -88,6 +89,7 @@ function supabaseApi(): Api {
     adminCheck: async (code, pin) => adminResult(await rpc<string>('ft_admin_check', { p_code: code, p_pin: pin })),
     adminSetPin: async (code, oldPin, newPin) => adminResult(await rpc<string>('ft_admin_set_pin', { p_code: code, p_old: oldPin, p_new: newPin })),
     adminSetPassword: async (code, pin, pw) => adminResult(await rpc<string>('ft_admin_set_password', { p_code: code, p_pin: pin, p_new: pw })),
+    adminSetTreeName: async (code, pin, name) => adminResult(await rpc<string>('ft_admin_set_tree_name', { p_code: code, p_pin: pin, p_name: name })),
     adminDeletePerson: async (code, pin, id) => adminResult(await rpc<string>('ft_admin_delete_person', { p_code: code, p_pin: pin, p_id: id })),
     adminRenameFamily: async (code, pin, fid, name) => adminResult(await rpc<string>('ft_admin_rename_family', { p_code: code, p_pin: pin, p_family: fid, p_name: name })),
     adminDeleteFamily: async (code, pin, fid) => adminResult(await rpc<string>('ft_admin_delete_family', { p_code: code, p_pin: pin, p_family: fid })),
@@ -207,6 +209,10 @@ function demoApi(): Api {
       adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
       if (pw.trim().length < 4) throw new Error('The family password needs at least 4 characters');
       store.set(PW, pw.trim().toLowerCase());
+    },
+    async adminSetTreeName(_c, pin) {
+      adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
+      throw new Error('Renaming the tree is not available in demo mode.');
     },
     async adminDeletePerson(_c, pin, id) {
       adminResult(store.get(PIN) === pin.trim() ? 'ok' : 'wrong');
