@@ -461,3 +461,4 @@ a.fam-tag:hover { border-color: var(--accent); }
 .bi-en .bi-w { font-weight: 600; }
 .proverb { margin: 12px 0 4px; font-style: italic; font-size: 1.05rem; font-weight: 600; }
 .proverb .bi-en { font-style: normal; }
+.web-bg { fill: transparent; }

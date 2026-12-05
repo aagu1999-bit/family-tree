@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { relHelpers, unsolvedLinks, type ConnectKey } from '../connect';
 import { layoutAll } from '../layout';
 import { exportPicture, exportSpreadsheet } from '../export';
@@ -124,37 +124,67 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
     if (!el) return;
     const w = el.clientWidth, h = el.clientHeight;
     const k = Math.min(1.2, Math.max(0.15, Math.min(w / (bounds.maxX - bounds.minX), h / (bounds.maxY - bounds.minY))));
+    stopFling();
     setView({ k, x: w / 2 - ((bounds.minX + bounds.maxX) / 2) * k, y: h / 2 - ((bounds.minY + bounds.maxY) / 2) * k });
   }, [bounds]);
   const centreOn = useCallback((id: string, k: number) => {
     const el = svgRef.current, p = pos.get(id);
-    if (el && p) setView({ k, x: el.clientWidth / 2 - p.x * k, y: el.clientHeight / 2 - p.y * k });
+    if (el && p) { stopFling(); setView(clamp({ k, x: el.clientWidth / 2 - p.x * k, y: el.clientHeight / 2 - p.y * k })); }
   }, [pos]);
+  // Size the box to the tree so there isn't a big empty area above and below it on phones.
+  const [stageH, setStageH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const W = bounds.maxX - bounds.minX, H = bounds.maxY - bounds.minY;
+    const maxH = Math.min(window.innerHeight * 0.72, 680);
+    const kw = el.clientWidth / W;
+    const k0 = kw >= 0.6 ? Math.min(1.2, kw) : 0.85;
+    setStageH(Math.round(Math.max(320, Math.min(maxH, H * k0 + 40))));
+  }, [bounds]);
   const started = useRef(false);
   useEffect(() => {
     const el = svgRef.current;
-    if (!el || started.current) return;
+    if (!el || stageH === null || started.current) return;
     started.current = true;
     const k = Math.min(el.clientWidth / (bounds.maxX - bounds.minX), el.clientHeight / (bounds.maxY - bounds.minY));
     if (k >= 0.6 || !meId || !pos.has(meId)) fit(); else centreOn(meId, 0.85);
-  }, [fit, centreOn, bounds, meId, pos]);
+  }, [fit, centreOn, bounds, meId, pos, stageH]);
   useEffect(() => { if (find) centreOn(find, Math.max(view.k, 0.9)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [find]);
 
   // ---- pan & zoom ----
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(0);
   const pinching = useRef(false);
+  const pinched = useRef(false); // this gesture used two fingers, so don't fling at the end
+  const trail = useRef<{ t: number; x: number; y: number }[]>([]);
+  const fling = useRef(0);
+  const boundsRef = useRef(bounds);
+  boundsRef.current = bounds;
+  // keep part of the tree on screen so it can't be dragged away and lost
+  const clamp = (v: View): View => {
+    const el = svgRef.current, b = boundsRef.current;
+    if (!el) return v;
+    const w = el.clientWidth, h = el.clientHeight, m = Math.min(120, w / 3, h / 3);
+    const x = Math.min(w - m - b.minX * v.k, Math.max(m - b.maxX * v.k, v.x));
+    const y = Math.min(h - m - b.minY * v.k, Math.max(m - b.maxY * v.k, v.y));
+    return x === v.x && y === v.y ? v : { ...v, x, y };
+  };
+  const stopFling = () => { cancelAnimationFrame(fling.current); fling.current = 0; };
+  const panBy = (dx: number, dy: number) => setView(v => clamp({ ...v, x: v.x + dx, y: v.y + dy }));
   const zoomAt = (cx: number, cy: number, factor: number) =>
     setView(v => {
       const k = Math.min(3, Math.max(0.15, v.k * factor));
       const f = k / v.k;
-      return { k, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f };
+      return clamp({ k, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f });
     });
+  useEffect(() => stopFling, []);
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      stopFling();
       const r = el.getBoundingClientRect();
       zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)));
     };
@@ -168,15 +198,15 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
       return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
     };
     const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length === 2) { e.preventDefault(); last = pinchState(e.touches); pinching.current = true; moved.current = 99; }
+      if (e.touches.length === 2) { e.preventDefault(); last = pinchState(e.touches); pinching.current = true; pinched.current = true; moved.current = 99; }
     };
     const onTouchMove = (e: TouchEvent) => {
-      if (e.touches.length !== 2 || !last) return;
+      // one finger drags the tree; stop the page from scrolling under it (some phones ignore touch-action on SVG)
       e.preventDefault();
+      if (e.touches.length !== 2 || !last) return;
       const now = pinchState(e.touches), r = el.getBoundingClientRect();
       if (last.d > 0) zoomAt(now.x - r.left, now.y - r.top, now.d / last.d);
-      const dx = now.x - last.x, dy = now.y - last.y;
-      setView(v => ({ ...v, x: v.x + dx, y: v.y + dy }));
+      panBy(now.x - last.x, now.y - last.y);
       last = now;
     };
     const onTouchEnd = (e: TouchEvent) => {
@@ -203,6 +233,9 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
   }, []);
   const onPointerDown = (e: React.PointerEvent) => {
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    stopFling();
+    if (!pointers.current.size) { pinched.current = false; trail.current = []; }
+    else pinched.current = true;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     moved.current = 0;
   };
@@ -222,15 +255,34 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
       const r = svgRef.current!.getBoundingClientRect();
       if (before > 0) zoomAt((e.clientX + other.x) / 2 - r.left, (e.clientY + other.y) / 2 - r.top, after / before);
     } else {
-      setView(v => ({ ...v, x: v.x + e.clientX - prev.x, y: v.y + e.clientY - prev.y }));
+      panBy(e.clientX - prev.x, e.clientY - prev.y);
+      const t = performance.now();
+      trail.current = [...trail.current.filter(p => t - p.t < 100), { t, x: e.clientX, y: e.clientY }];
     }
     moved.current += Math.abs(e.clientX - prev.x) + Math.abs(e.clientY - prev.y);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
   const solve = (s: Solve) => (onSolve ? onSolve(s) : setConnect(s));
+  // after a quick swipe, let the tree keep gliding and slow down, like scrolling a page
+  const startFling = () => {
+    const pts = trail.current, t = performance.now();
+    trail.current = [];
+    if (pts.length < 2 || t - pts[pts.length - 1].t > 60) return;
+    const a = pts[0], b = pts[pts.length - 1], dt = Math.max(16, b.t - a.t);
+    let vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt, prev = t;
+    if (Math.hypot(vx, vy) < 0.2) return;
+    const step = (now: number) => {
+      const ms = Math.min(32, now - prev); prev = now;
+      panBy(vx * ms, vy * ms);
+      const decay = Math.pow(0.994, ms);
+      vx *= decay; vy *= decay;
+      fling.current = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : 0;
+    };
+    fling.current = requestAnimationFrame(step);
+  };
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
-    if (moved.current >= 8) return;
+    if (moved.current >= 8) { if (!pointers.current.size && !pinched.current && !pinching.current) startFling(); return; }
     const hit = document.elementFromPoint(e.clientX, e.clientY);
     const person = hit?.closest('[data-person]')?.getAttribute('data-person');
     const unsolved = hit?.closest('[data-unsolved]')?.getAttribute('data-unsolved');
@@ -247,6 +299,56 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
   const menuAt = menu && pos.get(menu) ? { left: pos.get(menu)!.x * view.k + view.x, top: (pos.get(menu)!.y + R + 26) * view.k + view.y } : null;
   const menuPerson = menu ? personOf(menu) : undefined;
   const group = menu && isVirtual(menu) ? model.virtualFor.get(menu) ?? [] : [];
+
+  // Everything inside the tree is drawn once and only moved while dragging, so panning stays smooth.
+  const content = useMemo(() => (
+    <>
+        {lonerTop !== null && <text x={bounds.minX + 80} y={lonerTop} className="web-section">Not connected yet: tap someone to link them</text>}
+        {lines.map(l => (
+          <g key={l.key} data-edge={l.key}>
+            <path d={l.d} className={`wl ${l.kind}${focusFam && !l.ids.every(inFocus) ? ' dim' : ''}${hlEdge === l.key ? ' hl' : ''}`} />
+            <path d={l.d} className="wl-hit" />
+          </g>
+        ))}
+        {badges.map(bd => {
+          const a = pos.get(bd.ids[0])!, b = pos.get(bd.ids[1])!;
+          const same = a.y === b.y;
+          return (
+            <g key={bd.key} data-unsolved={bd.key} className="wq">
+              <title>{`${name(bd.rel.to_id)} and ${name(bd.rel.from_id)}: related, but the shared ancestor isn't in the tree yet. Tap to solve.`}</title>
+              <path d={same ? `M${a.x + R} ${a.y} H${b.x - R}` : `M${a.x} ${a.y} L${b.x} ${b.y}`} className="wl unsolved" />
+              <circle cx={bd.x} cy={bd.y} r={13} className="wq-dot" />
+              <text x={bd.x} y={bd.y} dy="0.35em" textAnchor="middle" className="wq-text">?</text>
+            </g>
+          );
+        })}
+        {model.people.map(p => {
+          const at = pos.get(p.id);
+          if (!at) return null;
+          const virtual = isVirtual(p.id);
+          const { families, inherited } = virtual ? { families: [], inherited: false } : shownFamiliesOf(p.id);
+          const slot = families[0] ? familySlot(families[0].id) : 0;
+          const initials = p.placeholder ? '?' : p.full_name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+          return (
+            <g key={p.id} transform={`translate(${at.x},${at.y})`} data-person={p.id}
+              className={`wn${inFocus(p.id) ? '' : ' dim'}${p.id === meId ? ' me' : ''}${p.id === find ? ' hl' : ''}${p.id === menu ? ' open' : ''}${p.deceased ? ' deceased' : ''}${p.placeholder ? ' ph' : ''}`}>
+              <title>{p.placeholder ? `${p.full_name}: not named yet. Tap to name them.` : `${p.full_name}${families.length ? ` · ${families.map(f => f.name).join(', ')}${inherited ? ' (from parents)' : ''}` : ''}`}</title>
+              {(p.id === meId || p.id === find || p.id === menu) && <circle r={R + 7} className="wn-halo" />}
+              <circle r={R} className="wn-ring" data-slot={slot} />
+              {p.photo_url
+                ? <image href={p.photo_url} x={-(R - 3)} y={-(R - 3)} width={(R - 3) * 2} height={(R - 3) * 2} clipPath="url(#node-clip)" preserveAspectRatio="xMidYMid slice" />
+                : <text className="wn-initials" textAnchor="middle" dy="0.35em">{initials}</text>}
+              {families.length > 1 && <circle r={6} cx={R * 0.72} cy={-R * 0.72} className="wn-multi" data-slot={familySlot(families[1].id)} />}
+              <text className="wn-name" textAnchor="middle" y={R + 17}>{short(p.full_name)}</text>
+              {p.id === meId && <text className="wn-you" textAnchor="middle" y={R + 31}>you</text>}
+              {p.placeholder && !virtual && <text className="wn-sub" textAnchor="middle" y={R + 31}>not named yet</text>}
+            </g>
+          );
+        })}
+    </>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [lines, badges, model, pos, focusFam, hlEdge, meId, find, menu, shownFamiliesOf, familySlot, lonerTop, bounds]);
+  const drawing = <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>{content}</g>;
 
   return (
     <div className="web">
@@ -293,53 +395,11 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
         </div>
         {info && <div className="web-info" role="status">{info}<button className="linklike" onClick={() => { setInfo(null); setHlEdge(null); }}>✕</button></div>}
 
-        <svg ref={svgRef} className="web-svg" role="img" aria-label={`Family tree of ${familyName}: ${tree.people.length} people`}
+        <svg ref={svgRef} className="web-svg" style={stageH ? { height: stageH } : undefined} role="img" aria-label={`Family tree of ${familyName}: ${tree.people.length} people`}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => pointers.current.clear()}>
           <defs><clipPath id="node-clip"><circle r={R - 3} /></clipPath></defs>
-          <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
-            {lonerTop !== null && <text x={bounds.minX + 80} y={lonerTop} className="web-section">Not connected yet: tap someone to link them</text>}
-            {lines.map(l => (
-              <g key={l.key} data-edge={l.key}>
-                <path d={l.d} className={`wl ${l.kind}${focusFam && !l.ids.every(inFocus) ? ' dim' : ''}${hlEdge === l.key ? ' hl' : ''}`} />
-                <path d={l.d} className="wl-hit" />
-              </g>
-            ))}
-            {badges.map(bd => {
-              const a = pos.get(bd.ids[0])!, b = pos.get(bd.ids[1])!;
-              const same = a.y === b.y;
-              return (
-                <g key={bd.key} data-unsolved={bd.key} className="wq">
-                  <title>{`${name(bd.rel.to_id)} and ${name(bd.rel.from_id)}: related, but the shared ancestor isn't in the tree yet. Tap to solve.`}</title>
-                  <path d={same ? `M${a.x + R} ${a.y} H${b.x - R}` : `M${a.x} ${a.y} L${b.x} ${b.y}`} className="wl unsolved" />
-                  <circle cx={bd.x} cy={bd.y} r={13} className="wq-dot" />
-                  <text x={bd.x} y={bd.y} dy="0.35em" textAnchor="middle" className="wq-text">?</text>
-                </g>
-              );
-            })}
-            {model.people.map(p => {
-              const at = pos.get(p.id);
-              if (!at) return null;
-              const virtual = isVirtual(p.id);
-              const { families, inherited } = virtual ? { families: [], inherited: false } : shownFamiliesOf(p.id);
-              const slot = families[0] ? familySlot(families[0].id) : 0;
-              const initials = p.placeholder ? '?' : p.full_name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
-              return (
-                <g key={p.id} transform={`translate(${at.x},${at.y})`} data-person={p.id}
-                  className={`wn${inFocus(p.id) ? '' : ' dim'}${p.id === meId ? ' me' : ''}${p.id === find ? ' hl' : ''}${p.id === menu ? ' open' : ''}${p.deceased ? ' deceased' : ''}${p.placeholder ? ' ph' : ''}`}>
-                  <title>{p.placeholder ? `${p.full_name}: not named yet. Tap to name them.` : `${p.full_name}${families.length ? ` · ${families.map(f => f.name).join(', ')}${inherited ? ' (from parents)' : ''}` : ''}`}</title>
-                  {(p.id === meId || p.id === find || p.id === menu) && <circle r={R + 7} className="wn-halo" />}
-                  <circle r={R} className="wn-ring" data-slot={slot} />
-                  {p.photo_url
-                    ? <image href={p.photo_url} x={-(R - 3)} y={-(R - 3)} width={(R - 3) * 2} height={(R - 3) * 2} clipPath="url(#node-clip)" preserveAspectRatio="xMidYMid slice" />
-                    : <text className="wn-initials" textAnchor="middle" dy="0.35em">{initials}</text>}
-                  {families.length > 1 && <circle r={6} cx={R * 0.72} cy={-R * 0.72} className="wn-multi" data-slot={familySlot(families[1].id)} />}
-                  <text className="wn-name" textAnchor="middle" y={R + 17}>{short(p.full_name)}</text>
-                  {p.id === meId && <text className="wn-you" textAnchor="middle" y={R + 31}>you</text>}
-                  {p.placeholder && !virtual && <text className="wn-sub" textAnchor="middle" y={R + 31}>not named yet</text>}
-                </g>
-              );
-            })}
-          </g>
+          <rect width="100%" height="100%" className="web-bg" />
+          {drawing}
         </svg>
 
         {menu && menuAt && menuPerson && (
