@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { term, termLower } from '../igbo';
 import { api } from '../api';
 import { displayAge, otherEnd, roleOfOther } from '../relationships';
 import { go, useApp, callName } from '../store';
@@ -69,7 +70,7 @@ export default function PersonPage({ id }: { id: string }) {
         <Avatar person={p} size={112} />
         <div className="profile-main">
           <h2>{p.full_name}{p.deceased && <span className="tag">In memory</span>}{isMe && <span className="tag you">You</span>}</h2>
-          {meId && !isMe && kin(meId, id) && <p className="kin-line">Your <b>{kin(meId, id)!.label.toLowerCase()}</b></p>}
+          {meId && !isMe && kin(meId, id) && <p className="kin-line">Your <b>{termLower(kin(meId, id)!.label)}</b></p>}
           {famEdit === null ? (
             <div className="fam-tags">
               {bornIn.families.length > 0 && <span className="fam-kind-label">Born into</span>}
@@ -122,7 +123,7 @@ export default function PersonPage({ id }: { id: string }) {
             return (
               <li key={r.id} className="conn">
                 <a href={`#/person/${o.id}`}><Avatar person={o} size={32} /> {o.full_name}</a>
-                <span className="muted">{roleOfOther(r, id)}</span>
+                <span className="muted">{term(roleOfOther(r, id))}</span>
                 <button className="icon-btn" aria-label={`Remove connection to ${o.full_name}`} onClick={() => removeLink(r.id)}>×</button>
               </li>
             );
@@ -131,10 +132,10 @@ export default function PersonPage({ id }: { id: string }) {
         <div className="add-area">
           <div className="quick-add">
             <span className="muted small">Add {isMe ? 'your' : `${first}'s`}:</span>
-            <button className="btn small" onClick={() => setAdding('parent')}>+ Parent</button>
-            <button className="btn small" onClick={() => setAdding('child')}>+ Child</button>
-            <button className="btn small" onClick={() => setAdding('spouse')}>+ Spouse</button>
-            <button className="btn small" onClick={() => setAdding('sibling')}>+ Sibling</button>
+            <button className="btn small" onClick={() => setAdding('parent')}>+ Nne / Nna (Parent)</button>
+            <button className="btn small" onClick={() => setAdding('child')}>+ Nwa (Child)</button>
+            <button className="btn small" onClick={() => setAdding('spouse')}>+ Di / Nwunye (Spouse)</button>
+            <button className="btn small" onClick={() => setAdding('sibling')}>+ Nwanne (Sibling)</button>
           </div>
           <p className="hint">Each one lets you add a new person or pick someone already in the tree.</p>
           <button className="btn small connect-btn" onClick={() => setConnecting(true)}>🧩 Cousin, aunt/uncle or further? Connect {isMe ? 'me' : first}…</button>

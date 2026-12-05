@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { AppCtx, go, ls, session } from './store';
+import { AppCtx, SUPPORT_EMAIL, go, ls, session } from './store';
 import FamilyPick from './components/FamilyPick';
 import Admin from './components/Admin';
 import { buildKinship } from './kinship';
@@ -130,6 +130,7 @@ export default function App() {
       )}
       <main>{page}</main>
       <footer className="foot">
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="foot-link">Questions? {SUPPORT_EMAIL}</a>
         <a href="#/admin" className="foot-link">{adminPin ? '🔓 Admin' : 'Admin'}</a>
         <button className="linklike" onClick={() => { ls.del('ft-code'); ls.del('ft-family'); ls.del('ft-family-choice'); setFamilyChoice(''); setJoinedFamilyId(null); setAdminPin(null); setMe(null); setFamilyName(null); setCode(null); go('/'); }}>
           Leave this tree on this device

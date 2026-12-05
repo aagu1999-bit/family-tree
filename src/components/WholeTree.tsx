@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { igboWord } from '../igbo';
 import { AVATAR, NODE_W, ROW_H, layoutBranch, splitBranches, type Branch } from '../layout';
 import { roleOfOther } from '../relationships';
 import { familyCore, ls, useApp } from '../store';
@@ -74,7 +75,7 @@ export function Canvas({ branch, highlight, tag }: { branch: Branch; highlight: 
       if (r.type === 'aunt_uncle_of' && parentsOf(r.to_id).some(p => shareParent(p, r.from_id))) continue;
       const a = pos.get(r.from_id)!, b = pos.get(r.to_id)!;
       const x1 = cx(r.from_id), x2 = cx(r.to_id);
-      const label = roleOfOther(r, r.to_id).toLowerCase(); // what `from` is to `to`
+      const label = igboWord(roleOfOther(r, r.to_id)).toLowerCase(); // what `from` is to `to` (Igbo word; short enough for a line)
       if (a.gen === b.gen) {
         const y = a.y + 2;
         out.push({ kind: 'other', d: `M${x1} ${y} C${x1} ${y - 34} ${x2} ${y - 34} ${x2} ${y}`, label, lx: (x1 + x2) / 2, ly: y - 28 });

@@ -1,4 +1,5 @@
 import { displayAge, familyOf } from './relationships';
+import { term } from './igbo';
 import type { Kin } from './kinship';
 import type { Family, Person, Tree } from './types';
 
@@ -35,7 +36,7 @@ export function exportSpreadsheet(tree: Tree, treeName: string, families: Family
         born.families.map(x => x.name).join('; ') + (born.inherited ? ' (from parents)' : ''),
         married.map(x => x.name).join('; '),
         names(f.parents), names(f.spouses), names(f.children), names(f.siblings),
-        ...(meId ? [p.id === meId ? 'You' : kin(meId, p.id)?.label ?? ''] : []),
+        ...(meId ? [p.id === meId ? 'You' : (kin(meId, p.id) ? term(kin(meId, p.id)!.label) : '')] : []),
         p.bio ?? '',
       ];
     });

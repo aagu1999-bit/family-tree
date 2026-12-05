@@ -2,15 +2,15 @@ import type { Person, RelType, Relationship } from './types';
 
 /** Options shown in the dropdown, phrased as "<other person> is my ___". */
 export const REL_OPTIONS = [
-  { value: 'parent', label: 'Parent (mother / father)' },
-  { value: 'child', label: 'Child (son / daughter)' },
-  { value: 'spouse', label: 'Spouse / partner' },
-  { value: 'sibling', label: 'Sibling (brother / sister)' },
-  { value: 'grandparent', label: 'Grandparent' },
-  { value: 'grandchild', label: 'Grandchild' },
-  { value: 'aunt_uncle', label: 'Aunt / uncle' },
-  { value: 'niece_nephew', label: 'Niece / nephew' },
-  { value: 'cousin', label: 'Cousin' },
+  { value: 'parent', label: 'Nne / Nna (Mother / father)' },
+  { value: 'child', label: 'Nwa (Son / daughter)' },
+  { value: 'spouse', label: 'Di / Nwunye (Husband / wife)' },
+  { value: 'sibling', label: 'Nwanne (Brother / sister)' },
+  { value: 'grandparent', label: 'Nne ochie / Nna ochie (Grandparent)' },
+  { value: 'grandchild', label: 'Nwa nwa (Grandchild)' },
+  { value: 'aunt_uncle', label: 'Nwanne nne / nna (Aunt / uncle)' },
+  { value: 'niece_nephew', label: 'Nwa nwanne (Niece / nephew)' },
+  { value: 'cousin', label: 'Nwanne (Cousin)' },
 ] as const;
 
 export type RelOption = (typeof REL_OPTIONS)[number]['value'];

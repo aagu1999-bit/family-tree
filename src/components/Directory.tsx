@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { termLower } from '../igbo';
 import { api } from '../api';
 import { exportSpreadsheet } from '../export';
 import { displayAge } from '../relationships';
@@ -92,7 +93,7 @@ export default function Directory() {
                 <Avatar person={p} size={48} />
                 <span>
                   <b>{p.full_name}</b>{p.placeholder && <span className="kin-small muted-tag">not named yet</span>}
-                  {meId && (p.id === meId ? <span className="kin-small">You</span> : kin(meId, p.id) && <span className="kin-small">Your {kin(meId, p.id)!.label.toLowerCase()}</span>)}
+                  {meId && (p.id === meId ? <span className="kin-small">You</span> : kin(meId, p.id) && <span className="kin-small">Your {termLower(kin(meId, p.id)!.label)}</span>)}
                   {shownFamiliesOf(p.id).families.length > 0 && (
                     <span className="fam-dots" title={shownFamiliesOf(p.id).inherited ? 'From their parents' : undefined}>
                       {shownFamiliesOf(p.id).families.map(f => <span key={f.id}><i className="fam-dot" data-slot={familySlot(f.id)} />{f.name.replace(/^the\s+/i, '').replace(/\s+family$/i, '')}</span>)}

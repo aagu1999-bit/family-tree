@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { termLower } from '../igbo';
 import { unsolvedLinks } from '../connect';
 import { roleOfOther } from '../relationships';
 import { useApp } from '../store';
@@ -28,7 +29,7 @@ export default function Unsolved() {
           <ul className="list">
             {list.map(r => (
               <li key={r.id} className="conn">
-                <span className="unsolved-text"><b>{name(r.to_id)}</b> is <b>{name(r.from_id)}</b>'s {roleOfOther(r, r.from_id).toLowerCase()}, <span className="muted">but how?</span></span>
+                <span className="unsolved-text"><b>{name(r.to_id)}</b> is <b>{name(r.from_id)}</b>'s {termLower(roleOfOther(r, r.from_id))}, <span className="muted">but how?</span></span>
                 <button className="btn small primary" onClick={() => setSolving(solveFor(r))}>Solve</button>
               </li>
             ))}

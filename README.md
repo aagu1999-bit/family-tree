@@ -28,6 +28,14 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 - **Relatives who can't sign up themselves:** add grandparents who have passed or young children on their behalf
 - **People directory** with search and a country filter
 
+## Igbo family terms
+
+Every family term is shown in Igbo with the English in brackets, e.g. **Nne / Nna (Parent)**, **Nwanne (First cousin)**, **Ọgọ (Parent-in-law)**. The app doesn't record who is male or female, so both words are shown where Igbo has separate ones (Nne / Nna, Di / Nwunye). All the Igbo words are in `src/igbo.ts`, so corrections or a preferred dialect word only need changing there.
+
+## Support
+
+Questions about the tree: **sdutristate@gmail.com** (shown at the bottom of every page and on the password screen).
+
 ## Access, families and the admin
 
 - **One family password** opens the tree. The invite link on the home page has it built in (`?code=...`), so relatives just tap the link. Capital letters don't matter.

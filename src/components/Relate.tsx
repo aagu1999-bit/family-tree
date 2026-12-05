@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { termLower } from '../igbo';
 import { findPath } from '../relationships';
 import { useApp, callName } from '../store';
 import { PersonSelect } from './RelationPicker';
@@ -26,8 +27,8 @@ export default function Relate() {
         path || kin(a, b) ? (<>
           {kin(a, b) && (
             <p className="kin-answer">
-              <b>{name(b)}</b> is {a === meId ? 'your' : <><b>{name(a)}</b>'s</>} <b>{kin(a, b)!.label.toLowerCase()}</b>.
-              {kin(b, a) && <span className="muted"> ({a === meId ? 'You are' : `${name(a)} is`} {callName(name(b))}'s {kin(b, a)!.label.toLowerCase()}.)</span>}
+              <b>{name(b)}</b> is {a === meId ? 'your' : <><b>{name(a)}</b>'s</>} <b>{termLower(kin(a, b)!.label)}</b>.
+              {kin(b, a) && <span className="muted"> ({a === meId ? 'You are' : `${name(a)} is`} {callName(name(b))}'s {termLower(kin(b, a)!.label)}.)</span>}
             </p>
           )}
           {famsOnPath.length > 1 && (
@@ -43,7 +44,7 @@ export default function Relate() {
             <li><PersonChip id={a} /></li>
             {path.map((s, i) => (
               <li key={i}>
-                <div className="path-step">↓ {name(s.to)} is {name(s.from)}'s <b>{s.role.toLowerCase()}</b></div>
+                <div className="path-step">↓ {name(s.to)} is {name(s.from)}'s <b>{termLower(s.role)}</b></div>
                 <PersonChip id={s.to} />
               </li>
             ))}

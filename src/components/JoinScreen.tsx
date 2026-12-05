@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SUPPORT_EMAIL } from '../store';
 import { api } from '../api';
 
 type Mode = 'checking' | 'join' | 'create';
@@ -76,6 +77,7 @@ export default function JoinScreen({ loading, error, onJoin }: { loading: boolea
             <button className="btn primary wide" type="submit">Join</button>
             {setupIssue && <p className="notice small">⚠️ Setting this up? {setupIssue}</p>}
             {api.demo && <p className="hint">Demo mode: the password is <b>demo</b></p>}
+            <p className="hint">Don't have the password, or need help? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
           </form>
         )}
       </div>

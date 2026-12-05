@@ -64,3 +64,6 @@ export const callName = (fullName: string) => {
 
 /** "The Umuaka Family" -> "Umuaka" (for headings like "The whole Umuaka family"). */
 export const familyCore = (name: string) => name.trim().replace(/^the\s+/i, '').replace(/\s+family$/i, '') || name;
+
+/** Where relatives can send questions about the tree. */
+export const SUPPORT_EMAIL = 'sdutristate@gmail.com';

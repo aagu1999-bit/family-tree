@@ -8,7 +8,7 @@ import { PersonSelect } from './RelationPicker';
 
 export type QuickKind = 'parent' | 'child' | 'spouse' | 'sibling';
 
-const TITLES: Record<QuickKind, string> = { parent: 'parent', child: 'child', spouse: 'spouse / partner', sibling: 'brother or sister' };
+const TITLES: Record<QuickKind, string> = { parent: 'nne / nna (parent)', child: 'nwa (child)', spouse: 'di / nwunye (husband / wife)', sibling: 'nwanne (brother or sister)' };
 
 /** Add a parent / child / spouse / sibling of someone in one step, without the full form. */
 export default function QuickAdd({ anchorId, kind, onClose, onAdded }: {

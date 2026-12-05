@@ -1,4 +1,5 @@
 import type { Kin } from './kinship';
+import { plural, termLower } from './igbo';
 import type { Person, Relationship } from './types';
 
 export type Side = {
@@ -99,5 +100,5 @@ export function summarize(labels: string[]) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
     one.set(key, b ? b[1] : 'other relative');
   }
-  return [...counts].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${n === 1 ? one.get(k) : k}`).join(' · ');
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${n === 1 ? termLower(one.get(k)!) : plural(k)}`).join(' · ');
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { GROUP_ORDER, GROUP_TITLES, type KinGroup } from '../kinship';
+import { GROUP_ORDER, type KinGroup } from '../kinship';
+import { GROUP_TERMS, term } from '../igbo';
 import { useApp } from '../store';
 import FamilyView from './FamilyView';
 import PersonChip from './PersonChip';
@@ -37,9 +38,9 @@ export default function MyFamily({ id }: { id: string }) {
       ) : (
         GROUP_ORDER.filter(g => groups.has(g)).map(g => (
           <div className="kin-group" key={g}>
-            <div className="fam-label">{GROUP_TITLES[g]} · {groups.get(g)!.length}</div>
+            <div className="fam-label">{GROUP_TERMS[g]} · {groups.get(g)!.length}</div>
             <div className="fam-people">
-              {groups.get(g)!.map(x => <PersonChip key={x.id} id={x.id} role={x.label} />)}
+              {groups.get(g)!.map(x => <PersonChip key={x.id} id={x.id} role={term(x.label)} />)}
             </div>
           </div>
         ))

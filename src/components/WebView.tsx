@@ -348,7 +348,7 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
               <>
                 <div className="web-menu-title">Parents of {group.map(id => short(name(id))).join(' & ')}</div>
                 <p className="small muted web-menu-note">They're marked as siblings, but no parent is in the tree yet.</p>
-                <button role="menuitem" onClick={() => setAdding({ id: group[0], kind: 'parent' })}>+ Add their parent</button>
+                <button role="menuitem" onClick={() => setAdding({ id: group[0], kind: 'parent' })}>+ Add their nne / nna (parent)</button>
               </>
             ) : (
               <>
@@ -362,10 +362,10 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
                   <button role="menuitem" onClick={() => go(`/person/${menu}`)}>View profile</button>
                 )}
                 <div className="web-menu-grid">
-                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'parent' })}>+ Parent</button>
-                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'child' })}>+ Child</button>
-                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'spouse' })}>+ Spouse</button>
-                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'sibling' })}>+ Sibling</button>
+                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'parent' })}>+ Nne / Nna (Parent)</button>
+                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'child' })}>+ Nwa (Child)</button>
+                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'spouse' })}>+ Di / Nwunye (Spouse)</button>
+                  <button role="menuitem" onClick={() => setAdding({ id: menu, kind: 'sibling' })}>+ Nwanne (Sibling)</button>
                 </div>
                 <button role="menuitem" className="secondary" onClick={() => setConnect({ a: menu })}>Connect to a cousin or relative…</button>
               </>

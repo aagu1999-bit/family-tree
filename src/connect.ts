@@ -7,21 +7,21 @@ import { callName } from './store';
  * a/b = steps from each person up to the shared ancestor (the older person is `a` when asym).
  */
 export const CONNECT_TYPES = [
-  { key: 'sib', label: 'Brothers / sisters (share parents)', a: 1, b: 1, asym: false },
-  { key: 'au', label: 'Aunt or uncle ↔ niece or nephew', a: 1, b: 2, asym: true, olderLabel: 'Who is the aunt / uncle?' },
-  { key: 'gau', label: 'Great-aunt / grand-uncle ↔ grand-niece / grand-nephew', a: 1, b: 3, asym: true, olderLabel: 'Who is the great-aunt / grand-uncle?' },
-  { key: 'gp', label: 'Grandparent ↔ grandchild', a: 0, b: 2, asym: true, olderLabel: 'Who is the grandparent?' },
-  { key: 'ggp', label: 'Great-grandparent ↔ great-grandchild', a: 0, b: 3, asym: true, olderLabel: 'Who is the great-grandparent?' },
-  { key: 'c1', label: 'First cousins (share grandparents)', a: 2, b: 2, asym: false },
-  { key: 'c1r1', label: 'First cousins once removed', a: 2, b: 3, asym: true },
-  { key: 'c1r2', label: 'First cousins twice removed', a: 2, b: 4, asym: true },
-  { key: 'c2', label: 'Second cousins (share great-grandparents)', a: 3, b: 3, asym: false },
-  { key: 'c2r1', label: 'Second cousins once removed', a: 3, b: 4, asym: true },
-  { key: 'c2r2', label: 'Second cousins twice removed', a: 3, b: 5, asym: true },
-  { key: 'c3', label: 'Third cousins (share great-great-grandparents)', a: 4, b: 4, asym: false },
-  { key: 'c3r1', label: 'Third cousins once removed', a: 4, b: 5, asym: true },
-  { key: 'c4', label: 'Fourth cousins', a: 5, b: 5, asym: false },
-  { key: 'c5', label: 'Fifth cousins', a: 6, b: 6, asym: false },
+  { key: 'sib', label: 'Ụmụnne (Brothers / sisters: share parents)', a: 1, b: 1, asym: false },
+  { key: 'au', label: 'Nwanne nne / nna ↔ nwa nwanne (Aunt or uncle ↔ niece or nephew)', a: 1, b: 2, asym: true, olderLabel: 'Who is the nwanne nne / nna (aunt / uncle)?' },
+  { key: 'gau', label: 'Nne ochie / Nna ochie ↔ nwa nwa nwanne (Great-aunt or uncle ↔ grand-niece or nephew)', a: 1, b: 3, asym: true, olderLabel: 'Who is the nne ochie / nna ochie (great-aunt / uncle)?' },
+  { key: 'gp', label: 'Nne ochie / Nna ochie ↔ nwa nwa (Grandparent ↔ grandchild)', a: 0, b: 2, asym: true, olderLabel: 'Who is the nne ochie / nna ochie (grandparent)?' },
+  { key: 'ggp', label: 'Nne ochie / Nna ochie ↔ nwa nwa (Great-grandparent ↔ great-grandchild)', a: 0, b: 3, asym: true, olderLabel: 'Who is the nne ochie / nna ochie (great-grandparent)?' },
+  { key: 'c1', label: 'Ụmụnne (First cousins: share grandparents)', a: 2, b: 2, asym: false },
+  { key: 'c1r1', label: 'Ụmụnne (First cousins once removed)', a: 2, b: 3, asym: true },
+  { key: 'c1r2', label: 'Ụmụnne (First cousins twice removed)', a: 2, b: 4, asym: true },
+  { key: 'c2', label: 'Ụmụnne (Second cousins: share great-grandparents)', a: 3, b: 3, asym: false },
+  { key: 'c2r1', label: 'Ụmụnne (Second cousins once removed)', a: 3, b: 4, asym: true },
+  { key: 'c2r2', label: 'Ụmụnne (Second cousins twice removed)', a: 3, b: 5, asym: true },
+  { key: 'c3', label: 'Ụmụnne (Third cousins: share great-great-grandparents)', a: 4, b: 4, asym: false },
+  { key: 'c3r1', label: 'Ụmụnne (Third cousins once removed)', a: 4, b: 5, asym: true },
+  { key: 'c4', label: 'Ụmụnne (Fourth cousins)', a: 5, b: 5, asym: false },
+  { key: 'c5', label: 'Ụmụnne (Fifth cousins)', a: 6, b: 6, asym: false },
 ] as const;
 export type ConnectKey = (typeof CONNECT_TYPES)[number]['key'];
 

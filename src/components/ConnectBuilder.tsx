@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { termLower } from '../igbo';
 import { api } from '../api';
 import { CONNECT_TYPES, NEW_PARENT, planConnection, relHelpers, runPlan, type ConnectKey } from '../connect';
 import { useApp, callName } from '../store';
@@ -104,7 +105,7 @@ export default function ConnectBuilder({ initialA = '', initialB = '', initialTy
           ))}
         {already && plan && !plan.error && plan.edges.length > 0 && (
           <div className="notice small">
-            <b>Careful:</b> the tree already shows {byId.get(b)?.full_name} as {first(a)}'s <b>{already.label.toLowerCase()}</b>.
+            <b>Careful:</b> the tree already shows {byId.get(b)?.full_name} as {first(a)}'s <b>{termLower(already.label)}</b>.
             Adding this would make them related a second way. That does happen (e.g. two branches that intermarried), but usually it means a mistake.
             <label className="check"><input type="checkbox" checked={bothWays} onChange={e => setBothWays(e.target.checked)} /> Yes, they really are related both ways</label>
           </div>

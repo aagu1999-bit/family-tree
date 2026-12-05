@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { term } from '../igbo';
 import { familySides, summarize, type Side } from '../sides';
 import { callName, familyCore, useApp } from '../store';
 import PersonChip from './PersonChip';
@@ -23,9 +24,9 @@ export default function FamilySides({ id }: { id: string }) {
   const title = (s: Side, f: Family | null) => {
     const anchor = s.parentId ?? s.spouseId;
     const person = anchor ? byId.get(anchor) : null;
-    if (s.kind === 'siblings') return "Brothers' & sisters' families";
-    if (s.kind === 'other') return 'Also connected';
-    if (s.kind === 'marriage') return person ? `${callName(person.full_name)}'s family (by marriage)` : 'By marriage';
+    if (s.kind === 'siblings') return "Ezinụlọ ụmụnne (Brothers' & sisters' families)";
+    if (s.kind === 'other') return 'Ndị ikwu ọzọ (Also connected)';
+    if (s.kind === 'marriage') return person ? `Ndị ọgọ: ${callName(person.full_name)}'s family (in-laws)` : 'Ndị ọgọ (In-laws)';
     if (person && !person.placeholder) return `${callName(person.full_name)}'s side`;
     return f ? `The ${familyCore(f.name)} side` : "Your other parent's side";
   };
@@ -50,7 +51,7 @@ export default function FamilySides({ id }: { id: string }) {
               </button>
               {isOpen && (
                 <div className="fam-people loners">
-                  {s.people.map(p => <PersonChip key={p.id} id={p.id} role={p.label} />)}
+                  {s.people.map(p => <PersonChip key={p.id} id={p.id} role={term(p.label)} />)}
                   {f && <a className="btn small" href={`#/family/${f.id}`}>Open {f.name} tree →</a>}
                 </div>
               )}
