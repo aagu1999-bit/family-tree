@@ -32,6 +32,8 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 
 Every family term is shown in Igbo with the English in brackets, e.g. **Nne / Nna (Parent)**, **Nwanne (First cousin)**, **Ọgọ (Parent-in-law)**. The app doesn't record who is male or female, so both words are shown where Igbo has separate ones (Nne / Nna, Di / Nwunye). All the Igbo words are in `src/igbo.ts`, so corrections or a preferred dialect word only need changing there.
 
+Page titles are in Igbo too, with the English underneath in brackets. Matching words share a colour (e.g. **Kedu** *ezinụlọ* i si? = **Which** *family* are you from?), and tapping a word highlights its partner. The titles are in `TITLES` in `src/igbo.ts`: wrap paired words as `{1:word}` in both languages.
+
 ## Support
 
 Questions about the tree: **sdutristate@gmail.com** (shown at the bottom of every page and on the password screen).

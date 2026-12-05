@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { api } from '../api';
 import { familyCore, familyNameFrom, useApp } from '../store';
 import PersonChip from './PersonChip';
+import Bi from './Bi';
+import { TITLES } from '../igbo';
 
 export default function Families() {
   const { code, tree, byId, familyName, familySlot, familyBadge, familyMembers, linksOf, refresh, adminPin, joinedFamilyId, chooseFamily, shownFamiliesOf } = useApp();
@@ -35,7 +37,7 @@ export default function Families() {
   return (
     <>
       <section className="card">
-        <h2>Families</h2>
+        <Bi text={TITLES.familiesPage} />
         <p className="muted">
           Everyone in {familyName} shares one tree and one password, so people from different families can see and connect to each other.
           When someone joins, they pick their family from this list or add their last name. Each person has the family they were born into,

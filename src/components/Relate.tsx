@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { termLower } from '../igbo';
+import { TITLES, termLower } from '../igbo';
+import Bi from './Bi';
 import { findPath } from '../relationships';
 import { useApp, callName } from '../store';
 import { PersonSelect } from './RelationPicker';
@@ -17,7 +18,7 @@ export default function Relate() {
 
   return (
     <section className="card">
-      <h2>How are we related?</h2>
+      <Bi text={TITLES.related} />
       <p className="muted">Pick two people to see the chain of family that links them.</p>
       <div className="two">
         <PersonSelect value={a} onChange={setA} people={tree.people} placeholder="First person…" />

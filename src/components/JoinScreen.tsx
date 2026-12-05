@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { SUPPORT_EMAIL } from '../store';
 import { api } from '../api';
+import Bi from './Bi';
+import { TITLES } from '../igbo';
 
 type Mode = 'checking' | 'join' | 'create';
 
@@ -51,7 +53,7 @@ export default function JoinScreen({ loading, error, onJoin }: { loading: boolea
         <div className="join-icon">🌳</div>
         {loading || mode === 'checking' ? (
           <>
-            <h1>Family Tree</h1>
+            <Bi as="h1" text={TITLES.appTitle} />
             <p className="muted">Opening your family tree…</p>
           </>
         ) : mode === 'create' ? (
@@ -70,7 +72,8 @@ export default function JoinScreen({ loading, error, onJoin }: { loading: boolea
           </form>
         ) : (
           <form onSubmit={e => { e.preventDefault(); if (code.trim()) onJoin(code.trim()); }}>
-            <h1>Family Tree</h1>
+            <Bi as="h1" text={TITLES.appTitle} />
+            <Bi as="p" className="proverb" text={TITLES.proverb} />
             <p className="muted">Enter the family password. (If you were sent a link, it fills this in for you.)</p>
             {codeInput}
             {error && <p className="error">{error}</p>}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { GROUP_ORDER, type KinGroup } from '../kinship';
-import { GROUP_TERMS, term } from '../igbo';
+import { GROUP_TERMS, TITLES, term } from '../igbo';
+import Bi from './Bi';
 import { useApp } from '../store';
 import FamilyView from './FamilyView';
 import PersonChip from './PersonChip';
@@ -27,7 +28,7 @@ export default function MyFamily({ id }: { id: string }) {
   return (
     <section className="card">
       <div className="dir-head">
-        <h3>Your family <span className="muted small">({total} {total === 1 ? 'relative' : 'relatives'})</span></h3>
+        <Bi as="h3" text={TITLES.yourFamily} after={<span className="muted small"> · {total} {total === 1 ? 'relative' : 'relatives'}</span>} />
         <div className="seg" role="tablist">
           <button role="tab" aria-selected={view === 'groups'} className={view === 'groups' ? 'on' : ''} onClick={() => setView('groups')}>Everyone</button>
           <button role="tab" aria-selected={view === 'close'} className={view === 'close' ? 'on' : ''} onClick={() => setView('close')}>Close family</button>

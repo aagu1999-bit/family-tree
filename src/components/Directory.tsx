@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { termLower } from '../igbo';
+import { TITLES, termLower } from '../igbo';
+import Bi from './Bi';
 import { api } from '../api';
 import { exportSpreadsheet } from '../export';
 import { displayAge } from '../relationships';
@@ -50,7 +51,7 @@ export default function Directory() {
   return (
     <section className="card">
       <div className="dir-head">
-        <h2>Everyone ({tree.people.length})</h2>
+        <Bi text={TITLES.everyone} after={<span className="muted small"> {tree.people.length}</span>} />
         <div className="actions">
           <button className="btn small" onClick={() => exportSpreadsheet(tree, familyName, { bornFamiliesOf, marriedFamiliesOf }, meId, kin)}>⬇ Spreadsheet</button>
           {adminPin && !selecting && <button className="btn small" onClick={() => setSelecting(true)}>Select…</button>}

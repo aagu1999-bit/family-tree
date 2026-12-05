@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { igboWord } from '../igbo';
+import { TITLES, igboWord } from '../igbo';
+import Bi from './Bi';
 import { AVATAR, NODE_W, ROW_H, layoutBranch, splitBranches, type Branch } from '../layout';
 import { roleOfOther } from '../relationships';
 import { familyCore, ls, useApp } from '../store';
@@ -142,7 +143,7 @@ function Generations() {
     <>
       <section className="card">
         <div className="dir-head">
-          <h2>The whole {familyCore(familyName)} family, by generation</h2>
+          <Bi text={TITLES.byGeneration(familyCore(familyName))} />
         </div>
         <p className="muted small">
           {tree.people.length} people · {branches.length} {branches.length === 1 ? 'branch' : 'branches'}
@@ -211,7 +212,7 @@ export default function WholeTree() {
       <Unsolved />
       {mode === 'gens' ? <Generations /> : mode === 'map' ? (
         <section className="card">
-          <h2>The {familyCore(familyName)} families</h2>
+          <Bi text={TITLES.families(familyCore(familyName))} />
           <p className="muted small">
             {tree.families.length} {tree.families.length === 1 ? 'family' : 'families'} sharing one tree. Tap a family to see who it married into, then open its tree.
             “Everyone” shows all {tree.people.length} people at once.
@@ -220,7 +221,7 @@ export default function WholeTree() {
         </section>
       ) : (
         <section className="card">
-          <h2>The whole {familyCore(familyName)} family</h2>
+          <Bi text={TITLES.whole(familyCore(familyName))} />
           <p className="muted small">
             Everyone, across all families: {tree.people.length} people, {tree.families.length} {tree.families.length === 1 ? 'family' : 'families'}.
             Drag to move, pinch or scroll to zoom, tap a person to open their profile, tap a family to highlight it.

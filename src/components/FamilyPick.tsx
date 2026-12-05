@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api';
+import Bi from './Bi';
+import { TITLES } from '../igbo';
 import { familyNameFrom, useApp } from '../store';
 
 /** After the password: "Which family are you from?" Pick an existing family or type your last name. */
@@ -35,7 +37,7 @@ export default function FamilyPick({ onDone }: { onDone: (choice: string) => voi
     <div className="join">
       <div className="card join-card pick-card">
         <div className="join-icon">🌳</div>
-        <h1>Which family are you from?</h1>
+        <Bi as="h1" text={TITLES.whichFamily} />
         <p className="muted">Welcome to {familyName}. Pick your family so relatives can find you. You can belong to more than one; add others later on your profile.</p>
 
         {!typing && (

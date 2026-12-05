@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { useApp, go, theFamily, callName } from '../store';
+import { useApp, go, familyCore, theFamily, callName } from '../store';
+import Bi from './Bi';
+import { TITLES } from '../igbo';
 import { unsolvedLinks } from '../connect';
 import MyFamily from './MyFamily';
 import FamilySides from './FamilySides';
@@ -18,7 +20,7 @@ export default function Home() {
     return (
       <>
         <div className="hello">
-          <h2>Hi, {callName(me.full_name)} 👋</h2>
+          <Bi text={TITLES.hello(callName(me.full_name))} after={' 👋'} />
           <div className="actions">
             <a className="btn primary" href="#/add">+ Add a relative</a>
             <a className="btn" href="#/tree">See the whole tree</a>
@@ -42,7 +44,8 @@ export default function Home() {
   return (
     <>
     <section className="card welcome">
-      <h2>Welcome to {theFamily(familyName)} tree</h2>
+      <Bi text={TITLES.welcome(familyCore(familyName))} />
+      <Bi as="p" className="proverb" text={TITLES.proverb} />
       <p className="muted">
         {tree.people.length
           ? `${tree.people.length} relatives have been added so far. Add yourself, then connect to the people you know.`

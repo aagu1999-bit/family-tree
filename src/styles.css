@@ -444,3 +444,20 @@ a.fam-tag:hover { border-color: var(--accent); }
 .side-count { font-weight: 700; font-variant-numeric: tabular-nums; }
 .side .fam-people { padding: 0 12px 12px; align-items: center; }
 .path-fams { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* ---- Igbo titles with colour-coded English ---- */
+:root {
+  --ig-1: #1d5fc4; --ig-2: #b4480a; --ig-3: #0d7466; --ig-4: #9b1fa6; --ig-5: #4a7a0c; --ig-6: #b3245a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --ig-1: #7fb0ff; --ig-2: #ff9d5c; --ig-3: #4fd6c0; --ig-4: #e58cf0; --ig-5: #a8d65a; --ig-6: #ff8fb3; }
+}
+:root[data-theme='dark'] { --ig-1: #7fb0ff; --ig-2: #ff9d5c; --ig-3: #4fd6c0; --ig-4: #e58cf0; --ig-5: #a8d65a; --ig-6: #ff8fb3; }
+.bi-w { color: var(--ig); cursor: help; border-radius: 4px; transition: background-color .12s; }
+.bi-w[data-k='1'] { --ig: var(--ig-1); } .bi-w[data-k='2'] { --ig: var(--ig-2); } .bi-w[data-k='3'] { --ig: var(--ig-3); }
+.bi-w[data-k='4'] { --ig: var(--ig-4); } .bi-w[data-k='5'] { --ig: var(--ig-5); } .bi-w[data-k='6'] { --ig: var(--ig-6); }
+.bi-w.on { background: color-mix(in srgb, var(--ig) 16%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ig) 16%, transparent); }
+.bi-en { display: block; font-size: max(.5em, .82rem); font-weight: 500; color: var(--muted); margin-top: 2px; letter-spacing: 0; }
+.bi-en .bi-w { font-weight: 600; }
+.proverb { margin: 12px 0 4px; font-style: italic; font-size: 1.05rem; font-weight: 600; }
+.proverb .bi-en { font-style: normal; }

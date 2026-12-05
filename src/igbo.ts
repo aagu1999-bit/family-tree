@@ -77,3 +77,33 @@ export const PLURAL: Record<string, string> = {
   siblings: 'ụmụnne',
 };
 export const plural = (english: string) => (PLURAL[english] ? both(PLURAL[english], english) : english);
+
+/**
+ * Page titles in Igbo with a colour-coded English subtitle. Words wrapped as {n:word} are paired:
+ * the Igbo {1:…} and the English {1:…} get the same colour, so learners can see which word means what
+ * (word order differs: "osisi ezinụlọ" is literally "tree family").
+ */
+export type BiText = { ig: string; en: string };
+const clean = (name: string) => name.replace(/[{}]/g, '');
+
+export const TITLES = {
+  appTitle: { ig: '{1:Osisi} {2:Ezinụlọ}', en: '{2:Family} {1:Tree}' },
+  welcome: (n: string): BiText => ({
+    ig: `{1:Nnọọ} {2:na} {3:osisi} {4:ezinụlọ} {5:${clean(n)}}`,
+    en: `{1:Welcome} {2:to} the {5:${clean(n)}} {4:family} {3:tree}`,
+  }),
+  hello: (name: string): BiText => ({ ig: `{1:Ndewo}, ${clean(name)}`, en: `{1:Hello}, ${clean(name)}` }),
+  /** A well-known Igbo saying, used as the welcome message. */
+  proverb: { ig: '{1:Onye} {2:aghala} {3:nwanne ya}', en: '{1:Let no one} {2:abandon} {3:their kin}' },
+  whichFamily: { ig: '{1:Kedu} {2:ezinụlọ} {3:i si}?', en: '{1:Which} {2:family} {3:are you from}?' },
+  families: (n: string): BiText => ({ ig: `{1:Ezinụlọ} {2:${clean(n)}}`, en: `The {2:${clean(n)}} {1:families}` }),
+  whole: (n: string): BiText => ({ ig: `{1:Ezinụlọ} {2:${clean(n)}} {3:niile}`, en: `The {3:whole} {2:${clean(n)}} {1:family}` }),
+  byGeneration: (n: string): BiText => ({
+    ig: `{1:Ezinụlọ} {2:${clean(n)}} {3:niile}, {4:n'ọgbọ n'ọgbọ}`,
+    en: `The {3:whole} {2:${clean(n)}} {1:family}, {4:generation by generation}`,
+  }),
+  familiesPage: { ig: '{1:Ezinụlọ}', en: '{1:Families}' },
+  everyone: { ig: '{1:Mmadụ} {2:niile}', en: '{2:All} {1:people}' },
+  related: { ig: '{1:Kedu ka} {2:anyị} {3:si bụrụ ikwu}?', en: '{1:How} {3:are} {2:we} {3:related}?' },
+  yourFamily: { ig: '{1:Ezinụlọ} {2:gị}', en: '{2:Your} {1:family}' },
+} as const;
