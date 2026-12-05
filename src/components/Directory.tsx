@@ -6,7 +6,7 @@ import { useApp } from '../store';
 import Avatar from './Avatar';
 
 export default function Directory() {
-  const { tree, meId, kin, shownFamiliesOf, familySlot, familyName, adminPin, code, refresh, setMe } = useApp();
+  const { tree, meId, kin, shownFamiliesOf, bornFamiliesOf, marriedFamiliesOf, familySlot, familyName, adminPin, code, refresh, setMe } = useApp();
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export default function Directory() {
       <div className="dir-head">
         <h2>Everyone ({tree.people.length})</h2>
         <div className="actions">
-          <button className="btn small" onClick={() => exportSpreadsheet(tree, familyName, shownFamiliesOf, meId, kin)}>⬇ Spreadsheet</button>
+          <button className="btn small" onClick={() => exportSpreadsheet(tree, familyName, { bornFamiliesOf, marriedFamiliesOf }, meId, kin)}>⬇ Spreadsheet</button>
           {adminPin && !selecting && <button className="btn small" onClick={() => setSelecting(true)}>Select…</button>}
           <a className="btn small primary" href="#/add">+ Add a relative</a>
         </div>

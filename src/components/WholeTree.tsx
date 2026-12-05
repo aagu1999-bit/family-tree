@@ -3,6 +3,7 @@ import { AVATAR, NODE_W, ROW_H, layoutBranch, splitBranches, type Branch } from 
 import { roleOfOther } from '../relationships';
 import { familyCore, ls, useApp } from '../store';
 import WebView from './WebView';
+import FamilyMap from './FamilyMap';
 import Unsolved from './Unsolved';
 import Avatar from './Avatar';
 import PersonChip from './PersonChip';
@@ -10,7 +11,9 @@ import { PersonSelect } from './RelationPicker';
 
 const CY = 8 + AVATAR / 2; // avatar centre, relative to a node's top
 
-function Canvas({ branch, highlight }: { branch: Branch; highlight: string | null }) {
+export type NodeTag = { text: string; slot: number; title: string };
+
+export function Canvas({ branch, highlight, tag }: { branch: Branch; highlight: string | null; tag?: (id: string) => NodeTag | null }) {
   const { tree, byId, meId } = useApp();
   const wrap = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -102,7 +105,7 @@ function Canvas({ branch, highlight }: { branch: Branch; highlight: string | nul
               ))}
             </svg>
             {branch.ids.map(id => {
-              const p = byId.get(id)!, at = pos.get(id)!;
+              const p = byId.get(id)!, at = pos.get(id)!, t = tag?.(id);
               return (
                 <a key={id} href={`#/person/${id}`}
                   className={`node${id === meId ? ' me' : ''}${id === highlight ? ' hl' : ''}${p.deceased ? ' deceased' : ''}`}
@@ -110,6 +113,7 @@ function Canvas({ branch, highlight }: { branch: Branch; highlight: string | nul
                   <Avatar person={p} size={AVATAR} />
                   <span className="node-name">{p.full_name}{id === meId && <em> (you)</em>}</span>
                   {(p.region || p.country) && <span className="node-place">{p.region || p.country}</span>}
+                  {t && <span className="fam-badge sm node-tag" data-slot={t.slot} title={t.title}>{t.text}</span>}
                 </a>
               );
             })}
@@ -178,21 +182,42 @@ function Generations() {
   );
 }
 
+type Mode = 'map' | 'web' | 'gens';
+
 export default function WholeTree() {
   const { tree, familyName } = useApp();
-  const [mode, setMode] = useState<'web' | 'gens'>(() => (ls.get('ft-tree-view') === 'gens' ? 'gens' : 'web'));
-  const pick = (m: 'web' | 'gens') => { setMode(m); ls.set('ft-tree-view', m); };
+  const [mode, setMode] = useState<Mode>(() => {
+    const fromUrl = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('view');
+    const saved = fromUrl ?? ls.get('ft-tree-view2');
+    if (saved === 'map' || saved === 'web' || saved === 'gens') return saved;
+    return tree.families.length >= 2 ? 'map' : 'web';
+  });
+  const pick = (m: Mode) => {
+    setMode(m); ls.set('ft-tree-view2', m);
+    if (m !== 'map') history.replaceState(null, '', `${window.location.pathname}#/tree`);
+  };
+  const tabs: [Mode, string][] = [['map', 'Families'], ['web', 'Everyone'], ['gens', 'Generations']];
   const toggle = (
     <div className="seg" role="tablist" aria-label="Tree view">
-      <button role="tab" aria-selected={mode === 'web'} className={mode === 'web' ? 'on' : ''} onClick={() => pick('web')}>Web</button>
-      <button role="tab" aria-selected={mode === 'gens'} className={mode === 'gens' ? 'on' : ''} onClick={() => pick('gens')}>Generations</button>
+      {tabs.map(([m, label]) => (
+        <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => pick(m)}>{label}</button>
+      ))}
     </div>
   );
   return (
     <>
       <div className="tree-head">{toggle}<a className="btn small primary" href="#/add">+ Add a relative</a></div>
       <Unsolved />
-      {mode === 'gens' ? <Generations /> : (
+      {mode === 'gens' ? <Generations /> : mode === 'map' ? (
+        <section className="card">
+          <h2>The {familyCore(familyName)} families</h2>
+          <p className="muted small">
+            {tree.families.length} {tree.families.length === 1 ? 'family' : 'families'} sharing one tree. Tap a family to see who it married into, then open its tree.
+            “Everyone” shows all {tree.people.length} people at once.
+          </p>
+          <FamilyMap />
+        </section>
+      ) : (
         <section className="card">
           <h2>The whole {familyCore(familyName)} family</h2>
           <p className="muted small">

@@ -10,7 +10,7 @@ import MergeDialog from './MergeDialog';
 import FamilyPicker from './FamilyPicker';
 
 export default function PersonPage({ id }: { id: string }) {
-  const { code, tree, byId, meId, setMe, refresh, kin, familiesOf, familySlot, adminPin } = useApp();
+  const { code, tree, byId, meId, setMe, refresh, kin, familiesOf, marriedTicked, familySlot, familyBadge, bornFamiliesOf, marriedFamiliesOf, adminPin } = useApp();
   const p = byId.get(id)!;
   const isMe = id === meId;
   const first = callName(p.full_name);
@@ -18,13 +18,19 @@ export default function PersonPage({ id }: { id: string }) {
   const [connecting, setConnecting] = useState(false);
   const [merging, setMerging] = useState<'placeholder' | 'admin' | null>(null);
   const [famEdit, setFamEdit] = useState<string[] | null>(null);
+  const [marriedEdit, setMarriedEdit] = useState<string[]>([]);
   const [famBusy, setFamBusy] = useState(false);
-  const { shownFamiliesOf } = useApp();
+  const bornIn = bornFamiliesOf(id), marriedIn = marriedFamiliesOf(id);
+  const famTag = (f: { id: string; name: string }, note?: string) => (
+    <a key={f.id} className={`fam-tag${note ? ' inherited' : ''}`} href={`#/family/${f.id}`} title={note}>
+      <span className="fam-badge sm" data-slot={familySlot(f.id)}>{familyBadge(f.id)}</span>{f.name}{note && <span className="muted"> ({note})</span>}
+    </a>
+  );
 
   async function saveFamilies() {
     if (!famEdit) return;
     setFamBusy(true);
-    try { await api.setPersonFamilies(code, id, famEdit); await refresh(); setFamEdit(null); }
+    try { await api.setPersonFamilies(code, id, famEdit, marriedEdit); await refresh(); setFamEdit(null); }
     catch (e) { alert((e as Error).message); }
     setFamBusy(false);
   }
@@ -66,12 +72,12 @@ export default function PersonPage({ id }: { id: string }) {
           {meId && !isMe && kin(meId, id) && <p className="kin-line">Your <b>{kin(meId, id)!.label.toLowerCase()}</b></p>}
           {famEdit === null ? (
             <div className="fam-tags">
-              {familiesOf(id).map(f => <span key={f.id} className="fam-tag"><i className="fam-dot" data-slot={familySlot(f.id)} />{f.name}</span>)}
-              {familiesOf(id).length === 0 && shownFamiliesOf(id).families.map(f => (
-                <span key={f.id} className="fam-tag inherited" title="From their parents"><i className="fam-dot" data-slot={familySlot(f.id)} />{f.name} (from parents)</span>
-              ))}
+              {bornIn.families.length > 0 && <span className="fam-kind-label">Born into</span>}
+              {bornIn.families.map(f => famTag(f, bornIn.inherited ? 'from parents' : undefined))}
+              {marriedIn.length > 0 && <span className="fam-kind-label">Married into</span>}
+              {marriedIn.map(f => famTag(f, marriedTicked(id).includes(f.id) ? undefined : 'through spouse'))}
               {!p.placeholder && (
-                <button className="linklike small" onClick={() => setFamEdit(familiesOf(id).map(f => f.id))}>
+                <button className="linklike small" onClick={() => { setFamEdit(familiesOf(id).map(f => f.id)); setMarriedEdit(marriedTicked(id)); }}>
                   {familiesOf(id).length ? 'Change families' : isMe ? '+ Add your family' : '+ Add their family'}
                 </button>
               )}
@@ -79,8 +85,8 @@ export default function PersonPage({ id }: { id: string }) {
           ) : (
             <div className="fam-inline">
               <div className="fam-label">{isMe ? 'Which families are you part of?' : `Which families is ${first} part of?`}</div>
-              <FamilyPicker value={famEdit} onChange={setFamEdit} />
-              <p className="hint">Tick every one that applies, e.g. the family {isMe ? 'you were' : 'they were'} born into and the one married into.</p>
+              <FamilyPicker value={famEdit} onChange={setFamEdit} married={marriedEdit} onMarried={setMarriedEdit} personId={id} />
+              <p className="hint">Tick the family {isMe ? 'you were' : 'they were'} born into and any married into. Families of a husband or wife are added automatically as “married into”.</p>
               <div className="actions">
                 <button className="btn small primary" disabled={famBusy} onClick={saveFamilies}>{famBusy ? 'Saving…' : 'Save'}</button>
                 <button className="btn small" onClick={() => setFamEdit(null)}>Cancel</button>

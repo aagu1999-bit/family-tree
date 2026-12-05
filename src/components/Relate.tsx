@@ -5,12 +5,14 @@ import { PersonSelect } from './RelationPicker';
 import PersonChip from './PersonChip';
 
 export default function Relate() {
-  const { tree, byId, meId, kin } = useApp();
+  const { tree, byId, meId, kin, bornFamiliesOf, familySlot, familyBadge } = useApp();
   const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
   const [a, setA] = useState(params.get('a') ?? meId ?? '');
   const [b, setB] = useState(params.get('b') ?? '');
   const path = a && b && a !== b ? findPath(a, b, tree.relationships) : null;
   const name = (id: string) => byId.get(id)?.full_name ?? '?';
+  // the families the chain passes through, in order (e.g. Uzowuru → Agu)
+  const famsOnPath = path ? [...new Map([a, ...path.map(s => s.to)].flatMap(id => bornFamiliesOf(id).families).map(f => [f.id, f])).values()] : [];
 
   return (
     <section className="card">
@@ -26,6 +28,14 @@ export default function Relate() {
             <p className="kin-answer">
               <b>{name(b)}</b> is {a === meId ? 'your' : <><b>{name(a)}</b>'s</>} <b>{kin(a, b)!.label.toLowerCase()}</b>.
               {kin(b, a) && <span className="muted"> ({a === meId ? 'You are' : `${name(a)} is`} {callName(name(b))}'s {kin(b, a)!.label.toLowerCase()}.)</span>}
+            </p>
+          )}
+          {famsOnPath.length > 1 && (
+            <p className="path-fams">Through {famsOnPath.length} families:{' '}
+              {famsOnPath.map((f, i) => (
+                <a key={f.id} className="fam-tag" href={`#/family/${f.id}`}>{i > 0 && <span className="muted" aria-hidden>→ </span>}
+                  <span className="fam-badge sm" data-slot={familySlot(f.id)}>{familyBadge(f.id)}</span>{f.name}</a>
+              ))}
             </p>
           )}
           {path && (

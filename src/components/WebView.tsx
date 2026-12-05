@@ -26,7 +26,7 @@ export function solveFor(r: Relationship): Solve {
 }
 
 export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
-  const { tree, byId, meId, shownFamiliesOf, familySlot, familyName, bloodKin, kin } = useApp();
+  const { tree, byId, meId, shownFamiliesOf, bornFamiliesOf, marriedFamiliesOf, familySlot, familyName, bloodKin, kin } = useApp();
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -279,7 +279,7 @@ export default function WebView({ onSolve }: { onSolve?: (s: Solve) => void }) {
                 catch (e) { alert((e as Error).message); }
                 setExporting(null); setExportOpen(false);
               }}><b>Picture (PNG)</b><span>The whole web, to share in the group chat or print</span></button>
-              <button role="menuitem" onClick={() => { exportSpreadsheet(tree, familyName, shownFamiliesOf, meId, kin); setExportOpen(false); }}>
+              <button role="menuitem" onClick={() => { exportSpreadsheet(tree, familyName, { bornFamiliesOf, marriedFamiliesOf }, meId, kin); setExportOpen(false); }}>
                 <b>Spreadsheet (CSV)</b><span>Everyone with their details and relatives; opens in Excel or Google Sheets</span>
               </button>
               {exporting && <p className="hint">{exporting}</p>}

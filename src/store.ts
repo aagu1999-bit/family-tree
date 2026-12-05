@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { Family, Person, Tree } from './types';
+import type { Person, Tree } from './types';
+import type { FamilyHelpers } from './families';
 import type { Kin } from './kinship';
 
 export const ls = {
@@ -26,12 +27,7 @@ export type Ctx = {
   kin: (viewer: string, other: string) => Kin | null;
   /** Like kin, but only relationships proven through recorded parents (shared ancestors). */
   bloodKin: (viewer: string, other: string) => Kin | null;
-  familiesOf: (personId: string) => Family[];
-  /** Ticked families, or, if none, the families inherited from their parents (recursively). */
-  shownFamiliesOf: (personId: string) => { families: Family[]; inherited: boolean };
-  /** Colour slot 1–8 by creation order; 0 (neutral) past eight. */
-  familySlot: (familyId: string) => number;
-};
+} & FamilyHelpers;
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx);
 export const useApp = () => useContext(AppCtx);

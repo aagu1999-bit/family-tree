@@ -67,6 +67,21 @@ create table if not exists public.person_families (
   family_id uuid not null references public.families(id) on delete cascade,
   primary key (person_id, family_id)
 );
+-- 'born' = the family someone was born into; 'married' = a family they married into.
+-- When first added, anyone tagged with a family their parents aren't in is marked 'married'
+-- (e.g. a daughter tagged with her husband's family).
+do $$ begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'person_families' and column_name = 'kind') then
+    alter table public.person_families add column kind text not null default 'born' check (kind in ('born', 'married'));
+    update public.person_families pf set kind = 'married'
+    where exists (select 1 from public.relationships r join public.person_families pp on pp.person_id = r.from_id
+                  where r.type = 'parent_of' and r.to_id = pf.person_id)
+      and not exists (select 1 from public.relationships r join public.person_families pp
+                      on pp.person_id = r.from_id and pp.family_id = pf.family_id
+                      where r.type = 'parent_of' and r.to_id = pf.person_id);
+  end if;
+end $$;
 
 -- Lock the tables: no direct access. Everything goes through the functions below,
 -- which require the family code.
@@ -202,14 +217,16 @@ begin
   return v_id;
 end $$;
 
-create or replace function public.ft_set_person_families(p_code text, p_person uuid, p_family_ids uuid[])
+drop function if exists public.ft_set_person_families(text, uuid, uuid[]);
+create or replace function public.ft_set_person_families(p_code text, p_person uuid, p_family_ids uuid[], p_married_ids uuid[] default '{}')
 returns void
 language plpgsql security definer set search_path = public as $$
 begin
   perform _ft_check(p_code);
   delete from person_families where person_id = p_person;
-  insert into person_families (person_id, family_id)
-  select p_person, f from unnest(coalesce(p_family_ids, '{}')) f
+  insert into person_families (person_id, family_id, kind)
+  select p_person, f, case when f = any(coalesce(p_married_ids, '{}')) then 'married' else 'born' end
+  from unnest(coalesce(p_family_ids, '{}')) f
   on conflict do nothing;
 end $$;
 
@@ -364,8 +381,8 @@ declare v text := _ft_admin(p_code, p_pin);
 begin
   if v <> 'ok' then return v; end if;
   if p_from <> p_into then
-    insert into person_families (person_id, family_id)
-    select person_id, p_into from person_families where family_id = p_from on conflict do nothing;
+    insert into person_families (person_id, family_id, kind)
+    select person_id, p_into, kind from person_families where family_id = p_from on conflict do nothing;
     delete from families where id = p_from;
   end if;
   return 'ok';
@@ -386,8 +403,8 @@ begin
     b := case when r.to_id = p_remove then p_keep else r.to_id end;
     if a <> b then perform ft_add_relationship(p_code, a, b, r.type); end if;
   end loop;
-  insert into person_families (person_id, family_id)
-  select p_keep, family_id from person_families where person_id = p_remove on conflict do nothing;
+  insert into person_families (person_id, family_id, kind)
+  select p_keep, family_id, kind from person_families where person_id = p_remove on conflict do nothing;
   update people k set
     age = coalesce(k.age, x.age), birthday = coalesce(k.birthday, x.birthday),
     country = coalesce(k.country, x.country), region = coalesce(k.region, x.region),
@@ -437,7 +454,7 @@ grant execute on function
   public.ft_list_families(text),
   public.ft_list_person_families(text),
   public.ft_create_family(text, text),
-  public.ft_set_person_families(text, uuid, uuid[]),
+  public.ft_set_person_families(text, uuid, uuid[], uuid[]),
   public.ft_bulk_add_people(text, text[], uuid[]),
   public.ft_add_relationships(text, jsonb),
   public.ft_setup_status(),

@@ -2,7 +2,7 @@ import { displayAge, familyOf } from './relationships';
 import type { Kin } from './kinship';
 import type { Family, Person, Tree } from './types';
 
-type FamilyFor = (id: string) => { families: Family[]; inherited: boolean };
+type FamilyFor = { bornFamiliesOf: (id: string) => { families: Family[]; inherited: boolean }; marriedFamiliesOf: (id: string) => Family[] };
 
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -22,17 +22,18 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function exportSpreadsheet(tree: Tree, treeName: string, families: FamilyFor, meId: string | null, kin: (a: string, b: string) => Kin | null) {
   const byId = new Map(tree.people.map(p => [p.id, p]));
   const names = (ids: string[]) => ids.map(i => byId.get(i)?.full_name).filter(Boolean).join('; ');
-  const header = ['Name', 'Not named yet', 'Age', 'Birthday', 'Passed away', 'Country', 'State / region', 'Families',
+  const header = ['Name', 'Not named yet', 'Age', 'Birthday', 'Passed away', 'Country', 'State / region', 'Born into family', 'Married into family',
     'Parents', 'Spouse / partner', 'Children', 'Siblings', ...(meId ? ['Relation to you'] : []), 'About'];
   const rows = [...tree.people]
     .sort((a, b) => Number(!!a.placeholder) - Number(!!b.placeholder) || a.full_name.localeCompare(b.full_name))
     .map((p: Person) => {
       const f = familyOf(p.id, tree.relationships);
-      const fam = families(p.id);
+      const born = families.bornFamiliesOf(p.id), married = families.marriedFamiliesOf(p.id);
       return [
         p.full_name, p.placeholder ? 'yes' : '', displayAge(p) ?? '', p.birthday ?? '', p.deceased ? 'yes' : '',
         p.country ?? '', p.region ?? '',
-        fam.families.map(x => x.name).join('; ') + (fam.inherited && fam.families.length ? ' (from parents)' : ''),
+        born.families.map(x => x.name).join('; ') + (born.inherited ? ' (from parents)' : ''),
+        married.map(x => x.name).join('; '),
         names(f.parents), names(f.spouses), names(f.children), names(f.siblings),
         ...(meId ? [p.id === meId ? 'You' : kin(meId, p.id)?.label ?? ''] : []),
         p.bio ?? '',

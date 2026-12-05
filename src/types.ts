@@ -28,5 +28,6 @@ export type Relationship = { id: string; from_id: string; to_id: string; type: R
 export type Tree = { people: Person[]; relationships: Relationship[]; families: Family[]; memberships: Membership[] };
 
 export type Family = { id: string; name: string; invite_code: string };
-export type Membership = { person_id: string; family_id: string };
+/** kind: the family someone was born into, or one they married into (older data has no kind = born). */
+export type Membership = { person_id: string; family_id: string; kind?: 'born' | 'married' };
 export type JoinInfo = { tree_name: string; family_id?: string; family_name?: string };

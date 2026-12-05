@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApp, go, theFamily, callName } from '../store';
 import { unsolvedLinks } from '../connect';
 import MyFamily from './MyFamily';
+import FamilySides from './FamilySides';
 import Avatar from './Avatar';
 import InviteBox from './InviteBox';
 
@@ -29,6 +30,7 @@ export default function Home() {
             {unnamed > 0 && <><b>{unnamed}</b> {unnamed === 1 ? 'ancestor' : 'ancestors'} not named yet</>}. Help fill in the tree →
           </a>
         )}
+        <FamilySides id={me.id} />
         <MyFamily id={me.id} />
         <p className="muted center">{tree.people.length} people in {theFamily(familyName)} tree · tap anyone to explore their branch</p>
         <InviteBox />

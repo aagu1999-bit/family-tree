@@ -15,7 +15,8 @@ export interface Api {
   addRelationships(code: string, edges: Edge[]): Promise<void>;
   deleteRelationship(code: string, id: string): Promise<void>;
   createFamily(code: string, name: string): Promise<string>;
-  setPersonFamilies(code: string, personId: string, familyIds: string[]): Promise<void>;
+  /** marriedIds: the subset of familyIds they married into (the rest they were born into). */
+  setPersonFamilies(code: string, personId: string, familyIds: string[], marriedIds?: string[]): Promise<void>;
   bulkAdd(code: string, names: string[], familyIds: string[]): Promise<string[]>;
   uploadPhoto(img: Blob): Promise<string>;
   adminStatus(code: string): Promise<'set' | 'unset'>;
@@ -82,8 +83,8 @@ function supabaseApi(): Api {
     addRelationships: (code, edges) => (edges.length ? rpc('ft_add_relationships', { p_code: code, p_edges: edges }) : Promise.resolve()),
     deleteRelationship: (code, id) => rpc('ft_delete_relationship', { p_code: code, p_id: id }),
     createFamily: (code, name) => rpc<string>('ft_create_family', { p_code: code, p_name: name }),
-    setPersonFamilies: (code, personId, familyIds) =>
-      rpc('ft_set_person_families', { p_code: code, p_person: personId, p_family_ids: familyIds }),
+    setPersonFamilies: (code, personId, familyIds, marriedIds = []) =>
+      rpc('ft_set_person_families', { p_code: code, p_person: personId, p_family_ids: familyIds, p_married_ids: marriedIds.filter(id => familyIds.includes(id)) }),
     bulkAdd: (code, names, familyIds) => rpc<string[]>('ft_bulk_add_people', { p_code: code, p_names: names, p_family_ids: familyIds }),
     adminStatus: code => rpc<'set' | 'unset'>('ft_admin_status', { p_code: code }),
     adminCheck: async (code, pin) => adminResult(await rpc<string>('ft_admin_check', { p_code: code, p_pin: pin })),
@@ -107,7 +108,7 @@ function supabaseApi(): Api {
 
 /** Browser-only stand-in used when Supabase isn't configured. Data stays on this device. */
 function demoApi(): Api {
-  const KEY = 'ft-demo-tree-v3', PIN = 'ft-demo-admin-pin', PW = 'ft-demo-password';
+  const KEY = 'ft-demo-tree-v4', PIN = 'ft-demo-admin-pin', PW = 'ft-demo-password';
   const store = {
     get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -183,10 +184,10 @@ function demoApi(): Api {
       write(t);
       return f.id;
     },
-    async setPersonFamilies(_c, personId, familyIds) {
+    async setPersonFamilies(_c, personId, familyIds, marriedIds = []) {
       const t = read();
       t.memberships = t.memberships.filter(m => m.person_id !== personId)
-        .concat(familyIds.map(family_id => ({ person_id: personId, family_id })));
+        .concat(familyIds.map(family_id => ({ person_id: personId, family_id, kind: marriedIds.includes(family_id) ? 'married' as const : 'born' as const })));
       write(t);
     },
     async bulkAdd(_c, names, familyIds) {
@@ -308,8 +309,10 @@ function seed(): Tree {
     ],
     families,
     memberships: [
-      ...tag('f1', 'g1', 'g2', 'p1', 'p2', 'c1', 'c2', 'c3'),
-      ...tag('f2', 'p3', 'lp', 'ls', 'lc', 'c3'),
+      ...tag('f1', 'g1', 'g2', 'p1', 'p2', 'c1', 'c2'),
+      ...tag('f2', 'p3', 'lp', 'ls', 'lc'),
+      // Linda married into the Carters, so her children are Carters
+      { person_id: 'p3', family_id: 'f1', kind: 'married' as const },
       ...tag('f3', 'x1', 'x2', 'x3'),
     ],
   };

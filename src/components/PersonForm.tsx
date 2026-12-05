@@ -19,7 +19,7 @@ function ageFrom(birthday: string): number | null {
 }
 
 export default function PersonForm({ mode, editId }: { mode: Mode; editId?: string }) {
-  const { code, tree, byId, meId, setMe, refresh, familiesOf, joinedFamilyId } = useApp();
+  const { code, tree, byId, meId, setMe, refresh, familiesOf, marriedTicked, joinedFamilyId } = useApp();
   const existing = editId ? byId.get(editId) : undefined;
   const isSelf = mode === 'self' || (mode === 'edit' && editId === meId);
 
@@ -38,6 +38,7 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
   const [links, setLinks] = useState<Link[]>([{ personId: mode === 'relative' && meId ? meId : '', rel: '' }]);
   const [families, setFamilies] = useState<string[]>(() =>
     existing ? familiesOf(existing.id).map(f => f.id) : joinedFamilyId ? [joinedFamilyId] : []);
+  const [married, setMarried] = useState<string[]>(() => (existing ? marriedTicked(existing.id) : []));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -82,8 +83,9 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
         placeholder: false,
       };
       const id = await api.savePerson(code, input);
-      const before = existing ? familiesOf(existing.id).map(f => f.id).sort().join() : '';
-      if (families.slice().sort().join() !== before) await api.setPersonFamilies(code, id, families);
+      const key = (ids: string[], m: string[]) => ids.map(x => x + (m.includes(x) ? ':m' : '')).sort().join();
+      const before = existing ? key(familiesOf(existing.id).map(f => f.id), marriedTicked(existing.id)) : '';
+      if (key(families, married) !== before) await api.setPersonFamilies(code, id, families, married);
       for (const l of links) {
         if (!l.personId || !l.rel) continue;
         // self:     "<selected> is my <rel>"            -> selected relative to the new person
@@ -166,8 +168,8 @@ export default function PersonForm({ mode, editId }: { mode: Mode; editId?: stri
 
       <fieldset>
         <legend>Family name{isSelf ? 's you belong to' : ''} <span className="opt">optional</span></legend>
-        <FamilyPicker value={families} onChange={setFamilies} />
-        <p className="hint">Pick every family {isSelf ? 'you' : 'they'} belong to, e.g. the one {isSelf ? 'you were' : 'they were'} born into and one married into.</p>
+        <FamilyPicker value={families} onChange={setFamilies} married={married} onMarried={setMarried} personId={existing?.id} />
+        <p className="hint">Pick the family {isSelf ? 'you were' : 'they were'} born into, and any {isSelf ? 'you' : 'they'} married into. Children can be left blank: they take their parents' families.</p>
       </fieldset>
 
       {!isSelf && (

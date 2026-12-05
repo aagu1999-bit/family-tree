@@ -4,13 +4,18 @@ A simple, mobile-friendly family tree that relatives fill in themselves. Share o
 
 ## What it does
 
-- **Many families, one shared tree:** family names (e.g. "The Agu Family", mom's side, in-laws) all live in one tree, so people from different families can see and link to each other. A person can belong to several families.
-- **Family web:** the Tree page shows everyone as a web, colored by family, with marriages linking the families. Pan, pinch-zoom, tap a family to highlight it. A "Generations" view lays the same people out top-down.
+- **Many families, one shared tree:** family names (e.g. "The Agu Family") all live in one tree, so people from different families can see and link to each other. Built for 20–30 families that marry into each other.
+- **Born into / married into:** each person has the family they were born into and any they married into. Children don't need tagging: they take their parents' family (if a mother is marked as married into the father's family, the children belong to the father's family). A husband's or wife's family counts as "married into" automatically.
+- **Families map:** the Tree page opens on a map of families. Bubble size = people, lines = marriages between families. Tap a family to see who it's linked to (only that family and its neighbours are coloured, so the colours stay readable with any number of families), then open its tree.
+- **One family's tree:** `#/family/<id>` shows just that family by generation. People who came from or married into another family get a badge, and "doors" at the top lead to those families.
+- **Everyone / Generations:** the whole web of every person, coloured by family (pan, pinch-zoom, tap a family to highlight it), or the same people laid out top-down.
+- **Family badges:** every family has a two-letter badge (AG, UZ…) so colour is never the only clue.
+- **Your family, by side (Home):** relatives grouped by which parent's side they're on, brothers' and sisters' families, your husband's/wife's family, and the rest, each with a summary like "2 grandparents · 3 aunts & uncles · 6 cousins".
 - **Extended family on Home:** relatives grouped from closest to furthest (immediate, grandparents, aunts/uncles/nieces/nephews, cousins, in-laws), with names worked out automatically, e.g. "first cousin once removed" or "uncle by marriage".
 - **Add many names at once:** paste a list of names, optionally tag a family and link them all (e.g. "all Grandpa's children"). Relatives then claim their own profile.
 - **Connections to solve:** relatives recorded as "cousins" (or aunt/uncle, grandparent) without a known link show up as a to-do list and a "?" in the tree. **Connect two relatives** asks how they're related (siblings, aunt/uncle, first/second/third cousins, "once removed"…), reuses ancestors already in the tree and adds dashed "not named yet" placeholders for missing generations. Anyone can name a placeholder or say "it's someone already in the tree". Siblings with no parents yet hang from a dashed "Parents not added yet" circle.
 - **Merge duplicates (admin):** fold a duplicate person into another; their links, families and details carry over.
-- **Export:** on the Tree page, **⬇ Export** → a picture (PNG) of the whole web with a family colour key, for the group chat or printing, or a spreadsheet (CSV) of everyone with their details, families, parents, spouse, children, siblings and relation to you. The People page also has a **⬇ Spreadsheet** button.
+- **Export:** on the Tree page, **⬇ Export** → a picture (PNG) of the whole web with a family colour key, for the group chat or printing, or a spreadsheet (CSV) of everyone with their details, born-into and married-into families, parents, spouse, children, siblings and relation to you. The People page also has a **⬇ Spreadsheet** button.
 - **Bulk delete (admin):** on the People page, an unlocked admin taps **Select…**, picks people (or "Select all shown" after filtering) and deletes them in one go, after a confirmation listing who goes.
 - **Searchable person picker:** type to find anyone when connecting people.
 

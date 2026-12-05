@@ -5,6 +5,7 @@ import FamilyPick from './components/FamilyPick';
 import Admin from './components/Admin';
 import { buildKinship } from './kinship';
 import { withPlaceholderNames } from './names';
+import { buildFamilies } from './families';
 import type { Tree } from './types';
 import JoinScreen from './components/JoinScreen';
 import Home from './components/Home';
@@ -14,6 +15,7 @@ import Directory from './components/Directory';
 import Relate from './components/Relate';
 import WholeTree from './components/WholeTree';
 import Families from './components/Families';
+import FamilyTree from './components/FamilyTree';
 import BulkAdd from './components/BulkAdd';
 
 function useHash() {
@@ -79,34 +81,7 @@ export default function App() {
   const byId = useMemo(() => new Map((view?.people ?? []).map(p => [p.id, p])), [view]);
   const kinship = useMemo(() => buildKinship(view?.relationships ?? []), [view]);
   const kin = kinship.kin, bloodKin = kinship.blood;
-  const familyHelpers = useMemo(() => {
-    const fams = view?.families ?? [];
-    const byFam = new Map(fams.map((f, i) => [f.id, { f, slot: i < 8 ? i + 1 : 0 }]));
-    const ofPerson = new Map<string, typeof fams>();
-    (view?.memberships ?? []).forEach(m => {
-      const f = byFam.get(m.family_id)?.f;
-      if (f) ofPerson.set(m.person_id, [...(ofPerson.get(m.person_id) ?? []), f]);
-    });
-    // children with no family ticked take their parents' families (and so on down)
-    const inherited = new Map<string, typeof fams>();
-    const parentLinks = (view?.relationships ?? []).filter(r => r.type === 'parent_of');
-    const shown = (id: string) => ofPerson.get(id) ?? inherited.get(id) ?? [];
-    for (let changed = true, rounds = 0; changed && rounds < 30; rounds++) {
-      changed = false;
-      for (const p of view?.people ?? []) {
-        if (ofPerson.has(p.id)) continue;
-        const fromParents = [...new Map(parentLinks.filter(r => r.to_id === p.id).flatMap(r => shown(r.from_id)).map(f => [f.id, f])).values()];
-        if (fromParents.length && fromParents.length !== (inherited.get(p.id)?.length ?? 0)) { inherited.set(p.id, fromParents); changed = true; }
-      }
-    }
-    return {
-      familiesOf: (id: string) => ofPerson.get(id) ?? [],
-      shownFamiliesOf: (id: string) => ofPerson.has(id)
-        ? { families: ofPerson.get(id)!, inherited: false }
-        : { families: inherited.get(id) ?? [], inherited: inherited.has(id) },
-      familySlot: (id: string) => byFam.get(id)?.slot ?? 0,
-    };
-  }, [view]);
+  const familyHelpers = useMemo(() => buildFamilies(view ?? { people: [], relationships: [], families: [], memberships: [] }), [view]);
 
   if (!code || !familyName || !tree || !view) {
     return <JoinScreen loading={!!code && !error} error={error} onJoin={join} />;
@@ -133,6 +108,7 @@ export default function App() {
   else if (section === 'relate') page = <Relate />;
   else if (section === 'tree') page = <WholeTree />;
   else if (section === 'families') page = <Families />;
+  else if (section === 'family' && id && view.families.some(f => f.id === id)) page = <FamilyTree id={id} key={id} />;
   else if (section === 'bulk') page = <BulkAdd />;
   else if (section === 'admin') page = <Admin />;
   else page = <Home />;
@@ -143,7 +119,7 @@ export default function App() {
         <a className="brand" href="#/">🌳 {familyName}</a>
         <nav>
           <a href="#/" className={!section ? 'on' : ''}>Home</a>
-          <a href="#/tree" className={section === 'tree' ? 'on' : ''}>Tree</a>
+          <a href="#/tree" className={section === 'tree' || section === 'family' ? 'on' : ''}>Tree</a>
           <a href="#/people" className={section === 'people' ? 'on' : ''}>People</a>
           <a href="#/families" className={section === 'families' ? 'on' : ''}>Families</a>
           <a href="#/relate" className={section === 'relate' ? 'on' : ''}>Related?</a>
